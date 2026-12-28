@@ -122,7 +122,8 @@ Don't break these without an explicit maintainer decision.
   `build:`, `config:`, scoped like `fix(sonar):`.
 - CI runs lint/type/format/knip and build + tests + coverage + Sonar. `build_verify` (worker
   from source, compiled binary, `/health` smoke test) runs only on `main` and on PRs
-  labelled `build-verify`.
+  labelled `build-verify`. `image-scan.yml` runs on the same events and weekly: it builds the
+  `runtime-base` stage and fails on fixable high/critical vulnerabilities in its RPMs (Grype).
 - Release = tag `X.Y.Z` (no `v`): multi-arch image to GHCR plus the versioned `tuturu` CLI on
   the GitHub release.
 - Never commit build output (`public/index.js`, `public/e2ee-worker.js`, `dist/`,

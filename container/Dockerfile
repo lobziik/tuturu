@@ -43,16 +43,17 @@ RUN BUN_TARGET="bun-linux-x64" && \
     ./src/server/index.ts --outfile tuturu-server
 
 # =============================================================================
-# Stage 2: Final UBI10-init image with systemd
+# Stage 2: UBI10-init with systemd and all OS packages
+# A separate stage, so it can be built without compiling the app.
 # =============================================================================
-FROM redhat/ubi10-init:10.1-1774254118
+FROM redhat/ubi10-init:10.3-1797942003@sha256:95ccefb39c2ca210b20f30da27d6340af6da28f1a23f9c81731351c42c567094 AS runtime-base
 
-LABEL org.opencontainers.image.title="tuturu" \
-      org.opencontainers.image.description="WebRTC video calling and messaging" \
-      org.opencontainers.image.licenses="AGPL-3.0"
+COPY container/repos/RPM-GPG-KEY-AlmaLinux-10 /etc/pki/rpm-gpg/
+COPY container/repos/almalinux-libmicrohttpd.repo /etc/yum.repos.d/
 
-# Install EPEL repository and required packages
-RUN dnf install -y \
+# Apply fixes released since the base image, then install EPEL and required packages
+RUN dnf upgrade -y && \
+    dnf install -y \
         https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm && \
     dnf install -y \
         nginx \
@@ -66,6 +67,15 @@ RUN dnf install -y \
         && \
     dnf clean all && \
     rm -rf /var/cache/dnf
+
+# =============================================================================
+# Stage 3: Final image
+# =============================================================================
+FROM runtime-base
+
+LABEL org.opencontainers.image.title="tuturu" \
+      org.opencontainers.image.description="WebRTC video calling and messaging" \
+      org.opencontainers.image.licenses="AGPL-3.0"
 
 # Copy compiled Bun application
 COPY --from=app-builder /build/tuturu-server /usr/local/bin/

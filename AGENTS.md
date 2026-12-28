@@ -14,8 +14,10 @@ A local `ai/` folder (gitignored) may hold older design notes. Treat it as histo
 Self-hosted chat + WebRTC calls for a small group (up to 6 per room). Passphrase + 6-digit PIN
 = room. One container: nginx (TLS, SNI demux on :443), coturn, a compiled Bun server (HTTP,
 WebSocket, SQLite, optional mediasoup SFU), certbot. Preact PWA client. The server is untrusted
-for content: everything user-generated is encrypted in the browser with a key the server
-never sees.
+for content: chat messages and nicknames are always encrypted in the browser with a key the
+server never sees. Audio and video frames are encrypted with that key only when
+`TUTURU_E2EE_MEDIA_ENABLED` is on (the default). When it is off, media has only WebRTC transport
+encryption (DTLS-SRTP), and in SFU mode the server can see it.
 
 ## Map
 
@@ -72,7 +74,9 @@ Don't break these without an explicit maintainer decision.
    `useEffect`.
 7. IndexedDB holds ciphertext plus a plaintext index only. Migrations are append-only: bump
    `DB_VERSION`, add a migration, never edit an old one.
-8. Media E2EE never silently degrades to plaintext. Opus + VP8 only under E2EE.
+8. With `TUTURU_E2EE_MEDIA_ENABLED` on, a connection that can't set up encryption must fail
+   (`RTC_FAILED`), never continue in plaintext. With it off, media is not end-to-end encrypted
+   by design. Opus + VP8 only under E2EE.
 9. `encodedInsertableStreams` only on connections that get a transform on every
    sender/receiver (otherwise Chrome drops all media). On the mesh callee path, transforms go on
    before `setRemoteDescription` (iOS). The codec comes from SDP, not `getParameters()`. No

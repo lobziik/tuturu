@@ -34,7 +34,8 @@ wire   = iv(12) || ciphertext || tag(16), base64 over WebSocket
 - `app/src/client/services/crypto.ts` is the only implementation. `app/hack/seed-messages.ts`
   duplicates the parameters on purpose and must be kept in sync.
 - `roomId` goes to the server for routing; `aesKey` never leaves the browser.
-- The same `aesKey` encrypts chat payloads, nicknames and media frames.
+- The same `aesKey` encrypts chat payloads and nicknames (always) and media frames (only when
+  media E2EE is on).
 - Symmetric-only by decision: no identity keys, PKI, ratchets or forward secrecy.
 
 ## Wire protocol (`app/src/shared/schemas.ts`)

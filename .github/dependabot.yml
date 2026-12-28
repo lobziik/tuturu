@@ -31,5 +31,9 @@ updates:
     commit-message:
       prefix: build
     ignore:
-      # A new Bun is a runtime change and has to move in several places at once, see #29
+      # A new Bun is a runtime change and has to move in several places at once
       - dependency-name: oven/bun
+      # Red Hat also publishes tags that are only a timestamp, without the release:
+      # Dependabot takes 1797827725 for a newer version than 10.3-1797942003
+      - dependency-name: redhat/ubi10-init
+        versions: [">= 11"]

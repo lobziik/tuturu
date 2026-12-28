@@ -307,8 +307,7 @@ function buildPipe(): {
   written: Array<{ data: ArrayBuffer; type?: 'key' | 'delta' }>;
 } {
   let readableController:
-    | ReadableStreamDefaultController<RTCEncodedVideoFrame | RTCEncodedAudioFrame>
-    | undefined;
+    ReadableStreamDefaultController<RTCEncodedVideoFrame | RTCEncodedAudioFrame> | undefined;
   const readable = new ReadableStream<RTCEncodedVideoFrame | RTCEncodedAudioFrame>({
     start(controller) {
       readableController = controller;

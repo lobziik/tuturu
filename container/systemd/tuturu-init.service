@@ -3,12 +3,16 @@ Description=Initialize tuturu configuration
 Documentation=https://github.com/lobziik/tuturu
 After=network.target
 Before=tuturu-certbot.service tuturu-nginx.service tuturu-coturn.service tuturu-app.service
-ConditionPathExists=!/var/lib/tuturu/.initialized
+# The marker must live and die with the files init renders (/etc/tuturu/env,
+# nginx.conf, turnserver.conf), so it stays in the container layer. Do not put
+# it in /var/lib/tuturu: that is a volume, and a marker surviving there would
+# skip init in every recreated container.
+ConditionPathExists=!/etc/tuturu/.initialized
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/tuturu-init.sh
-ExecStartPost=/usr/bin/touch /var/lib/tuturu/.initialized
+ExecStartPost=/usr/bin/touch /etc/tuturu/.initialized
 RemainAfterExit=yes
 SyslogIdentifier=tuturu-init
 SyslogLevel=info

@@ -391,6 +391,7 @@ cmd_start() {
         -p 49152-49200:49152-49200/udp \
         --env-file "$CONFIG_DIR/env" \
         -v tuturu-certs:/etc/letsencrypt \
+        -v tuturu-data:/var/lib/tuturu \
         --restart unless-stopped \
         "$REPO:$VERSION"
 

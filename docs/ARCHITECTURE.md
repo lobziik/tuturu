@@ -195,11 +195,14 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   container has no effect: `TUTURU_SFU_ANNOUNCED_IP`, `TUTURU_SFU_LISTEN_IP`,
   `TUTURU_SFU_NUM_WORKERS`, `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `NODE_ENV`, `BUN_PORT`.
 - The `tuturu` CLI writes `~/.config/tuturu/env`, runs the image with `--systemd always`, ports
-  80, 443 and 49152–49200/udp, and the `tuturu-certs` volume. `podman logs` stays empty; logs
+  80, 443 and 49152–49200/udp, and the volumes `tuturu-certs` (`/etc/letsencrypt`) and
+  `tuturu-data` (`/var/lib/tuturu`: SQLite, blobs). `podman logs` stays empty; logs
   are in journald inside the container (`./tuturu logs [app|nginx|coturn|certbot]`).
-- Current behaviour: only the certificates are on a volume, so `/var/lib/tuturu` (SQLite,
-  blobs) does not survive container recreation (`restart`, `upgrade`). `NODE_ENV` is not set,
-  so `config.nodeEnv` is `development` in production.
+- `restart` and `upgrade` recreate the container. The `.initialized` marker that makes
+  `tuturu-init` run once is in `/etc/tuturu`, in the container layer next to the files init
+  renders, so a new container always runs init and picks up env changes. Never move it onto a
+  volume.
+- `NODE_ENV` is not set, so `config.nodeEnv` is `development` in production.
 
 ## Runtime notes
 

@@ -83,7 +83,7 @@ The frontend is a Preact PWA, wanna-be-mobile-first.
 │                                                         │
 │   tuturu-certbot-renew.timer  → restart coturn on rotate│
 │                                                         │
-│   /var/lib/tuturu/          messages.db                 │
+│   /var/lib/tuturu/          messages.db, blobs (volume) │
 │   /etc/letsencrypt/         certificates (volume)       │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -114,6 +114,10 @@ sudo ./tuturu install     # First-time setup (interactive)
 ./tuturu upgrade          # Pull latest CLI, restart container
 ./tuturu help
 ```
+
+Certificates and chat data (encrypted messages and blobs) live in the named volumes `tuturu-certs` and `tuturu-data`,
+so they survive `stop`, `restart` and `upgrade`. To wipe the server-side history, stop the container and remove
+`tuturu-data` with `podman volume rm` (or `docker volume rm`).
 
 ## How It Works
 

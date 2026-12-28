@@ -225,6 +225,6 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   `TUTURU_SFU_ANNOUNCED_IP` → `EXTERNAL_IP` → `127.0.0.1` in development. A wrong value makes
   ICE fail without an error.
 - **CSP:** nginx sends `script-src 'self' 'wasm-unsafe-eval'` for the app (WASM is needed for
-  Argon2id). Inline scripts are not allowed by that policy, so behind nginx the injected
-  worker-hash script is blocked, and `/e2ee-worker.js` loads without its `?v=` query while being
-  served `immutable`. This is a known issue; don't add more inline scripts.
+  Argon2id). Inline scripts are blocked, so the server passes the E2EE worker's hash to the client
+  in a `<meta>` tag. `index.js`, `styles.css` and `e2ee-worker.js` are served `immutable` only
+  under `?v=<current hash>`, otherwise `no-cache`.

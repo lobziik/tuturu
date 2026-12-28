@@ -100,12 +100,27 @@ describe('static assets', () => {
     expect((res as Response).headers.get('Cache-Control')).toBe('no-cache');
   });
 
-  test('GET /styles.css returns CSS with immutable cache', () => {
+  test('GET /styles.css returns CSS', () => {
     const req = new Request('http://localhost/styles.css');
     const res = handler(req, MOCK_SERVER) as Response;
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('text/css');
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  test.each([
+    ['/styles.css', 'css-hash'],
+    ['/index.js', 'js-hash'],
+    ['/e2ee-worker.js', 'e2ee-hash'],
+  ])('GET %s is immutable only under its current hash', (path, hash) => {
+    const cacheControl = (query: string): string | null =>
+      (
+        handler(new Request(`http://localhost${path}${query}`), MOCK_SERVER) as Response
+      ).headers.get('Cache-Control');
+
+    expect(cacheControl(`?v=${hash}`)).toBe('public, max-age=31536000, immutable');
+    expect(cacheControl('')).toBe('no-cache');
+    expect(cacheControl('?v=')).toBe('no-cache');
+    expect(cacheControl('?v=hash-of-another-release')).toBe('no-cache');
   });
 
   test('GET /e2ee-worker.js returns JS with ETag', () => {

@@ -1,5 +1,5 @@
 /**
- * Unit tests for {@link parseNegotiatedCodecs}.
+ * Unit tests for {@link parseNegotiatedCodecs} and {@link getE2eeWorkerUrl}.
  *
  * Validates that the SDP-driven codec source — used to wire E2EE transforms
  * because iOS Safari leaves `RTCRtpReceiver.getParameters().codecs` empty
@@ -8,8 +8,8 @@
  * @module client/e2ee/e2ee-transform.test
  */
 
-import { describe, test, expect } from 'bun:test';
-import { parseNegotiatedCodecs } from './e2ee-transform';
+import { describe, test, expect, afterEach } from 'bun:test';
+import { getE2eeWorkerUrl, parseNegotiatedCodecs } from './e2ee-transform';
 
 /** Build a minimal SDP body around a given list of m-section blocks. */
 function sdp(...mSections: string[]): string {
@@ -116,5 +116,37 @@ describe('parseNegotiatedCodecs', () => {
     );
     expect(result.codecs).toEqual({ audio: 'opus' });
     expect(result.rejected.size).toBe(0);
+  });
+});
+
+describe('getE2eeWorkerUrl', () => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+
+  /** Stub `document` with a page whose only matching tag is the given one. */
+  function stubPage(meta: { name: string; content: string } | null): void {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        querySelector: (selector: string) =>
+          meta && selector === `meta[name="${meta.name}"]` ? { content: meta.content } : null,
+      },
+    });
+  }
+
+  afterEach(() => {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+
+  test('versions the URL with the hash from the page', () => {
+    stubPage({ name: 'e2ee-worker-hash', content: 'abc123' });
+    expect(getE2eeWorkerUrl()).toBe('/e2ee-worker.js?v=abc123');
+  });
+
+  test('throws when the tag is missing or empty', () => {
+    stubPage(null);
+    expect(() => getE2eeWorkerUrl()).toThrow('e2ee-worker-hash');
+    stubPage({ name: 'e2ee-worker-hash', content: '' });
+    expect(() => getE2eeWorkerUrl()).toThrow('e2ee-worker-hash');
   });
 });

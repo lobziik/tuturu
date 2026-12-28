@@ -24,6 +24,16 @@ interface HttpDeps {
   getRoomCount: () => number;
 }
 
+/** Embedded text asset with its caching rule */
+interface TextRoute {
+  body: string;
+  contentType: string;
+  /** Quoted content hash */
+  etag: string;
+  /** Header value, or `versioned` for assets loaded as `?v=<content hash>` */
+  cacheControl: string;
+}
+
 const BLOB_PATTERN = /^\/api\/blob\/([^/]+)$/;
 
 /**
@@ -40,10 +50,7 @@ export function createFetchHandler(deps: HttpDeps) {
   const uploadTimestamps = new Map<string, number>();
 
   // Build static asset lookup tables once at init (not per-request)
-  const textRoutes: Record<
-    string,
-    { body: string; contentType: string; etag: string; cacheControl: string }
-  > = {
+  const textRoutes: Record<string, TextRoute> = {
     '/': {
       body: text.indexHtml,
       contentType: 'text/html',
@@ -60,19 +67,19 @@ export function createFetchHandler(deps: HttpDeps) {
       body: text.styles,
       contentType: 'text/css',
       etag: etags.css,
-      cacheControl: 'public, max-age=31536000, immutable',
+      cacheControl: 'versioned',
     },
     '/index.js': {
       body: text.clientJs,
       contentType: 'application/javascript',
       etag: etags.js,
-      cacheControl: 'public, max-age=31536000, immutable',
+      cacheControl: 'versioned',
     },
     '/e2ee-worker.js': {
       body: text.e2eeWorkerJs,
       contentType: 'application/javascript',
       etag: etags.e2eeWorkerJs,
-      cacheControl: 'public, max-age=31536000, immutable',
+      cacheControl: 'versioned',
     },
     '/site.webmanifest': {
       body: text.webmanifest,
@@ -159,8 +166,22 @@ export function createFetchHandler(deps: HttpDeps) {
     }
 
     // Static assets
-    return serveStaticAsset(url.pathname, req, textRoutes, binaryRoutes);
+    return serveStaticAsset(url, req, textRoutes, binaryRoutes);
   };
+}
+
+/**
+ * Pick the Cache-Control header for a text asset.
+ *
+ * Only a URL that names the current content may be cached forever. Anything else
+ * (no version, or one from another release) has to be revalidated, or the browser
+ * keeps the wrong file under that URL for a year.
+ */
+function resolveCacheControl(route: TextRoute, url: URL): string {
+  if (route.cacheControl !== 'versioned') return route.cacheControl;
+  return route.etag === `"${url.searchParams.get('v')}"`
+    ? 'public, max-age=31536000, immutable'
+    : 'no-cache';
 }
 
 /**
@@ -171,15 +192,12 @@ export function createFetchHandler(deps: HttpDeps) {
  * @returns Response for known assets, or 404
  */
 function serveStaticAsset(
-  pathname: string,
+  url: URL,
   req: Request,
-  textRoutes: Record<
-    string,
-    { body: string; contentType: string; etag: string; cacheControl: string }
-  >,
+  textRoutes: Record<string, TextRoute>,
   binaryRoutes: Record<string, { body: ArrayBuffer; contentType: string }>,
 ): Response {
-  const textAsset = textRoutes[pathname];
+  const textAsset = textRoutes[url.pathname];
   if (textAsset) {
     if (req.headers.get('If-None-Match') === textAsset.etag) {
       return new Response(null, { status: 304 });
@@ -187,13 +205,13 @@ function serveStaticAsset(
     return new Response(textAsset.body, {
       headers: {
         'Content-Type': textAsset.contentType,
-        'Cache-Control': textAsset.cacheControl,
+        'Cache-Control': resolveCacheControl(textAsset, url),
         ETag: textAsset.etag,
       },
     });
   }
 
-  const binaryAsset = binaryRoutes[pathname];
+  const binaryAsset = binaryRoutes[url.pathname];
   if (binaryAsset) {
     return new Response(binaryAsset.body, {
       headers: {

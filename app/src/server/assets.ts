@@ -7,6 +7,7 @@
  */
 
 import type { BunFile } from 'bun';
+import { E2EE_WORKER_HASH_META } from '../shared/constants';
 
 // Embedded static assets (bundled at compile time)
 import indexHtml from '../../public/index.html' with { type: 'text' };
@@ -71,6 +72,42 @@ export interface LoadedAssets {
   etags: AssetEtags;
 }
 
+/** Content hashes of the assets that index.html refers to by versioned URL */
+interface VersionedAssetHashes {
+  js: string;
+  css: string;
+  e2eeWorkerJs: string;
+}
+
+/**
+ * Put content hashes into index.html, so browsers fetch fresh assets after a deploy.
+ *
+ * The worker is loaded by the client and not by the HTML, so its hash goes into a
+ * `<meta>` tag that `createE2eeWorker` reads.
+ *
+ * @throws If index.html has no place for one of the hashes. Serving it anyway would
+ *   leave clients on stale assets.
+ */
+export function injectAssetHashes(html: string, hashes: VersionedAssetHashes): string {
+  const replacements: [anchor: string, replacement: string][] = [
+    ['src="index.js"', `src="index.js?v=${hashes.js}"`],
+    ['href="styles.css"', `href="styles.css?v=${hashes.css}"`],
+    [
+      '</head>',
+      `  <meta name="${E2EE_WORKER_HASH_META}" content="${hashes.e2eeWorkerJs}">\n</head>`,
+    ],
+  ];
+
+  return replacements.reduce((result, [anchor, replacement]) => {
+    if (!result.includes(anchor)) {
+      throw new Error(
+        `[Assets] public/index.html must contain ${anchor} literally: the server puts an asset hash there`,
+      );
+    }
+    return result.replace(anchor, replacement);
+  }, html);
+}
+
 /**
  * Load all static assets at startup.
  * Text assets are type-asserted from imports.
@@ -102,16 +139,11 @@ export async function loadAssets(): Promise<LoadedAssets> {
 
   const e2eeWorkerJsHash = Bun.hash(e2eeWorkerJsStr).toString(16);
 
-  // Inject cache-busting query params into HTML so browsers fetch fresh assets on deploy.
-  // Coupled to the attribute format in public/index.html: src="index.js" and href="styles.css"
-  // E2EE worker hash is exposed as a global so client JS can load the worker with cache-busting.
-  const indexHtmlBusted = indexHtmlStr
-    .replace('src="index.js"', `src="index.js?v=${jsHash}"`)
-    .replace('href="styles.css"', `href="styles.css?v=${cssHash}"`)
-    .replace(
-      '</head>',
-      `<script>window.__E2EE_WORKER_HASH__="${e2eeWorkerJsHash}"</script>\n</head>`,
-    );
+  const indexHtmlBusted = injectAssetHashes(indexHtmlStr, {
+    js: jsHash,
+    css: cssHash,
+    e2eeWorkerJs: e2eeWorkerJsHash,
+  });
 
   // Compute ETags — HTML ETag uses modified content (what we actually serve)
   const etags: AssetEtags = {

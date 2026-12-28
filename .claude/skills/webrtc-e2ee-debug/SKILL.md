@@ -13,8 +13,11 @@ gating bugs that look like "nothing happens". Read the client sections of
 
 Collect these before forming a theory:
 
-- **Topology**: mesh or SFU. `JOINED_ROOM` in the console (`[ACTION] JOINED_ROOM`) carries
-  `sfuEnabled` and `e2eeMediaEnabled`; the header badge shows `E2EE` / `SFU · server can see media`.
+- **Topology and E2EE**: mesh or SFU, media E2EE on or off. Read `sfuEnabled` and
+  `e2eeMediaEnabled` from the server's `join` message (devtools: Network → `/ws` → Messages).
+  The console logs action types only, without payloads. The header badge shows `E2EE` when media
+  E2EE is on (either topology), `SFU · server can see media` for SFU without it, and nothing for
+  mesh without it.
 - **Browsers on both ends**, including iOS Safari vs iOS Chrome (both WebKit) vs installed PWA.
 - **Direction**: who can't see/hear whom. Self-view problems are local capture/render, not
   WebRTC.

@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/client/index.tsx", "src/client/e2ee/e2ee-worker.ts"],
+  "entry": ["src/client/index.tsx", "src/client/e2ee/e2ee-worker.ts", "src/tools/sbom.ts"],
   "project": ["src/**/*.{ts,tsx}"]
 }

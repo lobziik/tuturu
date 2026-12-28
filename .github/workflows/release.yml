@@ -44,6 +44,33 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
 
+      # Before the push, so a failure here leaves no half-made release
+      - name: Export the image
+        id: export
+        env:
+          IMAGE: ${{ steps.build.outputs.image-with-tag }}
+        run: |
+          podman save --format docker-archive -o image.tar "$IMAGE"
+          # The compiled server embeds the Bun that built it; ask it, not the config
+          bun=$(podman run --rm -e BUN_BE_BUN=1 --entrypoint /usr/local/bin/tuturu-server "$IMAGE" --version)
+          echo "bun=$bun" >> "$GITHUB_OUTPUT"
+
+      - name: Build the SBOM
+        uses: ./.github/actions/sbom
+        with:
+          image-archive: image.tar
+          bun-version: ${{ steps.export.outputs.bun }}
+          app-version: ${{ steps.version.outputs.version }}
+          output: tuturu-${{ steps.version.outputs.version }}-${{ matrix.arch }}.cdx.json
+
+      - name: Upload the SBOM for the release job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-${{ matrix.arch }}
+          path: "*.cdx.json"
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Push to GHCR
         uses: redhat-actions/push-to-registry@5ed88d269cf581ea9ef6dd6806d01562096bee9c # v2.8 at 6.4.2026
         with:
@@ -72,6 +99,12 @@ jobs:
         run: |
           sed -i 's/VERSION="dev"/VERSION="${{ steps.version.outputs.version }}"/' tuturu
 
+      - name: Download the SBOMs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: sbom-*
+          merge-multiple: true
+
       - name: Log in to GHCR
         run: buildah login -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }} ${{ env.REGISTRY }}
 
@@ -91,4 +124,8 @@ jobs:
         with:
           name: ${{ steps.version.outputs.version }}
           generate_release_notes: true
-          files: tuturu
+          fail_on_unmatched_files: true
+          files: |
+            tuturu
+            tuturu-${{ steps.version.outputs.version }}-amd64.cdx.json
+            tuturu-${{ steps.version.outputs.version }}-arm64.cdx.json

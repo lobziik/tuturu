@@ -26,6 +26,7 @@ app/src/shared/     Zod wire schemas (source of truth), constants, shared types
 app/src/server/     Bun server; sfu/ = mediasoup worker pool, routers, per-peer signaling
 app/src/client/     state/ (reducer + effects/), services/, sfu/, e2ee/, components/
 app/public/         index.html, styles.css, icons; build output (gitignored)
+app/src/tools/      CI scripts (release SBOM), not shipped
 app/hack/           dev scripts, not linted, not shipped
 container/          Dockerfile, systemd units, nginx/coturn templates, init scripts
 tuturu              operator CLI (bash)
@@ -127,8 +128,8 @@ Don't break these without an explicit maintainer decision.
   Weekly it also scans the latest release.
 - Pin actions by commit SHA and images by digest, with the exact version and pin date next to it:
   `# v6.0.2 at 6.4.2026` after a SHA. For an image, `name:tag@sha256:…` is enough.
-- Release = tag `X.Y.Z` (no `v`): multi-arch image to GHCR plus the versioned `tuturu` CLI on
-  the GitHub release.
+- Release = tag `X.Y.Z` (no `v`): multi-arch image to GHCR plus the versioned `tuturu` CLI and
+  an SBOM per architecture (`src/tools/sbom.ts`) on the GitHub release.
 - Never commit build output (`public/index.js`, `public/e2ee-worker.js`, `dist/`,
   `src/server/mediasoup-worker`, `coverage/`).
 - Planned work lives in GitHub issues (`security`, `tracking`, `bug`). Check them before

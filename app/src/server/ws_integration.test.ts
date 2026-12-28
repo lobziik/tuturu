@@ -673,7 +673,8 @@ describe('limits', () => {
     }
     const ack = waitForMessage(ws, 'chat-ack');
     sendChats(ws, roomId, 1);
-    await ack;
+    expect((await ack).uuid).toBe('uuid-0');
+    expect(ws.readyState).toBe(WebSocket.OPEN);
     ws.close();
   });
 

@@ -145,13 +145,6 @@ check_port_available() {
     fi
 }
 
-check_udp_ports() {
-    if ss -ulnp 2>/dev/null | grep -qE ":(49152|49200) "; then
-        warn "Some UDP ports in range 49152-49200 may be in use"
-        echo "TURN relay requires these ports for WebRTC media."
-    fi
-}
-
 check_firewall() {
     local firewall_active=false
     local firewall_name=""
@@ -176,18 +169,15 @@ check_firewall() {
         echo "Ensure these ports are open:"
         echo "  - TCP 80    (Let's Encrypt verification)"
         echo "  - TCP 443   (HTTPS + WebSocket + TURNS)"
-        echo "  - UDP 49152-49200 (TURN relay)"
         echo ""
         if [[ "$firewall_name" == "ufw" ]]; then
             echo "Commands:"
             echo "  sudo ufw allow 80/tcp"
             echo "  sudo ufw allow 443/tcp"
-            echo "  sudo ufw allow 49152:49200/udp"
         elif [[ "$firewall_name" == "firewalld" ]]; then
             echo "Commands:"
             echo "  sudo firewall-cmd --permanent --add-port=80/tcp"
             echo "  sudo firewall-cmd --permanent --add-port=443/tcp"
-            echo "  sudo firewall-cmd --permanent --add-port=49152-49200/udp"
             echo "  sudo firewall-cmd --reload"
         fi
         echo ""
@@ -388,7 +378,6 @@ cmd_start() {
         --systemd always \
         -p 80:80 \
         -p 443:443 \
-        -p 49152-49200:49152-49200/udp \
         --env-file "$CONFIG_DIR/env" \
         -v tuturu-certs:/etc/letsencrypt \
         -v tuturu-data:/var/lib/tuturu \
@@ -503,7 +492,6 @@ cmd_install() {
     check_podman_version
     check_port_available 80
     check_port_available 443
-    check_udp_ports
     check_firewall
 
     # Collect configuration

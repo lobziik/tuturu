@@ -116,8 +116,9 @@ RUN systemctl enable \
 # Expose ports
 # 80: HTTP (redirect + ACME challenge)
 # 443: HTTPS/WSS/TURNS via SNI routing
-# 49152-49200: TURN relay range
-EXPOSE 80/tcp 443/tcp 49152-49200/udp
+# coturn's relay ports stay inside: clients reach each other's relays, and the SFU,
+# through coturn itself
+EXPOSE 80/tcp 443/tcp
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \

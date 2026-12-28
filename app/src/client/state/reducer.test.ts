@@ -7,6 +7,7 @@
 
 import { describe, test, expect } from 'bun:test';
 import { reducer } from './reducer';
+import { SFU_PEER_ID } from './types';
 import type { Action, AppState, RoomState, Screen } from './types';
 import type { ChatMessage } from '../../shared/schemas';
 
@@ -768,6 +769,17 @@ describe('reducer', () => {
       expect(room.screen.type).toBe('call');
       expect(room.peerConnectionStates['peer-a']).toBe('failed');
       expect(room.peerConnectionStates['peer-b']).toBe('connected');
+    });
+
+    test('RTC_FAILED for the SFU link ends the call even with connected peers', () => {
+      const state = roomState(
+        { type: 'call', muted: false, videoOff: false, pipHidden: false },
+        { peerConnectionStates: { 'peer-a': 'connected' } },
+      );
+      const room = expectRoom(
+        reducer(state, { type: 'RTC_FAILED', reason: 'produce failed', peerId: SFU_PEER_ID }),
+      );
+      expect(room.screen).toEqual({ type: 'error', message: 'produce failed', canRetry: false });
     });
 
     test('RTC_FAILED is ignored in idle state', () => {

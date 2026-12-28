@@ -199,8 +199,7 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   variables listed in `PassEnvironment=`, `tuturu-init.sh` writes them to `/etc/tuturu/env`, and
   the other units read that file. Anything missing from either place is silently dropped. The
   server reads these variables, but they are currently in neither, so setting them on the
-  container has no effect: `TUTURU_SFU_ANNOUNCED_IP`, `TUTURU_SFU_LISTEN_IP`,
-  `TUTURU_SFU_NUM_WORKERS`, `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `BUN_PORT`.
+  container has no effect: `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `BUN_PORT`.
 - The `tuturu` CLI writes `~/.config/tuturu/env`, runs the image with `--systemd always`, ports
   80, 443 and 49152–49200/udp, and the volumes `tuturu-certs` (`/etc/letsencrypt`) and
   `tuturu-data` (`/var/lib/tuturu`: SQLite, blobs). `podman logs` stays empty; logs
@@ -222,9 +221,8 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   on the command line.
 - **coturn certificates** are read once at start; without the restart in the renew post-hook,
   TURNS breaks after renewal (about every 90 days).
-- **SFU announced IP:** in the container only `EXTERNAL_IP` works. Outside it the order is
-  `TUTURU_SFU_ANNOUNCED_IP` → `EXTERNAL_IP` → `127.0.0.1` in development. A wrong value makes
-  ICE fail without an error.
+- **SFU announced IP:** the order is `TUTURU_SFU_ANNOUNCED_IP` → `EXTERNAL_IP` → `127.0.0.1` in
+  development. A wrong value makes ICE fail without an error.
 - **CSP:** nginx sends `script-src 'self' 'wasm-unsafe-eval'` for the app (WASM is needed for
   Argon2id). Inline scripts are blocked, so the server passes the E2EE worker's hash to the client
   in a `<meta>` tag. `index.js`, `styles.css` and `e2ee-worker.js` are served `immutable` only

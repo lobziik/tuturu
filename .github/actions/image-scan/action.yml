@@ -1,0 +1,52 @@
+name: Scan an image with Grype
+description: >-
+  Fails on high and critical vulnerabilities that have a fix and publishes fixable ones
+  to code scanning. The job needs contents: read and security-events: write.
+
+inputs:
+  source:
+    description: Grype source, such as registry:<image> or docker-archive:/scan/<file in ./scan>
+    required: true
+  category:
+    description: Code scanning category. Each scanned image needs its own.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # To accept a vulnerability, add it to .grype.yaml with the reason and mount that file here
+    - name: Scan with Grype
+      id: scan
+      shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+      run: |
+        mkdir -p scan
+        docker run --rm -v "$PWD/scan:/scan" \
+          "$(sed -n 's/^FROM //p' .github/images/grype/Dockerfile)" "$SOURCE" \
+          --only-fixed --fail-on high \
+          -o table -o json=/scan/report.json -o sarif=/scan/report.sarif
+
+    # A scanner without data for this OS reports nothing and looks like a pass.
+    # Some unfixed vulnerabilities are always known, so zero means a blind scan.
+    - name: Check that the scan recognised the OS
+      id: recognised
+      if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
+      shell: bash
+      run: |
+        jq -r '"\(.distro.name) \(.distro.version): \(.matches | length) fixable, \(.ignoredMatches | length) without a fix"' scan/report.json
+        jq -e '.distro.name == "redhat" and ((.matches + .ignoredMatches) | length) > 0' scan/report.json
+
+    # Runs after a failed scan too, but not after a blind one, which would close
+    # every open alert. Fork and Dependabot PRs only get a read-only token.
+    - name: Upload results to code scanning
+      if: >-
+        !cancelled()
+        && steps.recognised.outcome == 'success'
+        && github.actor != 'dependabot[bot]'
+        && (github.event_name != 'pull_request'
+        || github.event.pull_request.head.repo.full_name == github.repository)
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # 28.12.2026, v4.39.7
+      with:
+        sarif_file: scan/report.sarif
+        category: ${{ inputs.category }}

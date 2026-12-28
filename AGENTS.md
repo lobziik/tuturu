@@ -124,6 +124,7 @@ Don't break these without an explicit maintainer decision.
   from source, compiled binary, `/health` smoke test) runs only on `main` and on PRs
   labelled `build-verify`. `image-scan.yml` runs on the same events and weekly: it builds the
   `runtime-base` stage and fails on fixable high/critical vulnerabilities in its RPMs (Grype).
+  Weekly it also scans the latest release.
 - Pin actions by commit SHA and images by digest, with the exact version and pin date next to it:
   `# v6.0.2 at 6.4.2026` after a SHA. For an image, `name:tag@sha256:…` is enough.
 - Release = tag `X.Y.Z` (no `v`): multi-arch image to GHCR plus the versioned `tuturu` CLI on

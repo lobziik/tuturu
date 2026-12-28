@@ -238,6 +238,9 @@ The installer writes the minimum required set. Anything below can be added to th
 | `RETENTION_DAYS`            | `7`     | Server-side TTL for chat messages.                                |
 | `MAX_PARTICIPANTS`          | `6`     | Per-room peer limit.                                              |
 | `TUTURU_SFU_ENABLED`        | `false` | Enable mediasoup SFU. When off, all calls are mesh.               |
+| `TUTURU_SFU_ANNOUNCED_IP`   | —       | IPv4 the SFU gives to clients. Falls back to `EXTERNAL_IP`.       |
+| `TUTURU_SFU_LISTEN_IP`      | —       | Address the SFU listens on in the container. All by default.      |
+| `TUTURU_SFU_NUM_WORKERS`    | —       | mediasoup workers, 1 to 16. Falls back to CPU cores, max 8.       |
 | `TUTURU_E2EE_MEDIA_ENABLED` | `true`  | Per-frame E2EE on RTP via RTCRtpScriptTransform.                  |
 
 ### Call topology and the coturn relay

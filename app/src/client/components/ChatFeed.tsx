@@ -6,7 +6,8 @@
  */
 
 import { useRef, useState, useEffect, useCallback, useMemo } from 'preact/hooks';
-import { VList, type VListHandle } from 'virtua';
+import type { Ref } from 'preact';
+import { VList, type VListHandle, type VListProps } from 'virtua';
 import type { ChatMessage } from '../../shared/schemas';
 import { ChatBubble } from './ChatBubble';
 import { ScrollToBottom } from './ScrollToBottom';
@@ -29,6 +30,15 @@ interface ChatFeedProps {
 type FeedItem =
   | { kind: 'separator'; key: string; label: string }
   | { kind: 'message'; key: string; message: ChatMessage; isOwn: boolean; showSender: boolean };
+
+/**
+ * VList with a usable `ref` type. Its props extend React's `HTMLAttributes`, which
+ * resolves to Preact's, and that one also declares `ref` (to the div), so the two
+ * `ref` types can't both be satisfied. Types only, nothing changes at runtime.
+ */
+const MessageList = VList as (
+  props: Omit<VListProps, 'ref'> & { ref?: Ref<VListHandle> },
+) => ReturnType<typeof VList>;
 
 /** Threshold in pixels from bottom to consider "at bottom" */
 const AT_BOTTOM_THRESHOLD = 50;
@@ -176,7 +186,7 @@ export function ChatFeed({
 
   return (
     <div class="chat-feed-container">
-      <VList ref={vListRef} onScroll={handleScroll} shift={false} style={{ height: '100%' }}>
+      <MessageList ref={vListRef} onScroll={handleScroll} shift={false} style={{ height: '100%' }}>
         {feedItems.map((item) => {
           if (item.kind === 'separator') {
             return (
@@ -194,7 +204,7 @@ export function ChatFeed({
             />
           );
         })}
-      </VList>
+      </MessageList>
       <ScrollToBottom visible={!isAtBottom} onClick={handleScrollToBottom} />
     </div>
   );

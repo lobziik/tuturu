@@ -35,7 +35,7 @@
     "mediasoup": "3.19.19",
     "mediasoup-client": "3.18.7",
     "preact": "10.29.0",
-    "virtua": "0.49.0",
+    "virtua": "0.56.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

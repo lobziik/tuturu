@@ -126,8 +126,9 @@ Don't break these without an explicit maintainer decision.
   labelled `build-verify`. `image-scan.yml` runs on the same events and weekly: it builds the
   `runtime-base` stage and fails on fixable high/critical vulnerabilities in its RPMs (Grype).
   Weekly it also scans the latest release.
-- Pin actions by commit SHA and images by digest, with the exact version and pin date next to it:
-  `# v6.0.2 at 6.4.2026` after a SHA. For an image, `name:tag@sha256:…` is enough.
+- Pin actions by commit SHA and images by digest, with the pin date and the exact version next to
+  it: `# 6.4.2026, v6.0.2` after a SHA. The version comes last, or Dependabot won't update it; the
+  date is on you. For an image, `name:tag@sha256:…` is enough.
 - Release = tag `X.Y.Z` (no `v`): multi-arch image to GHCR plus the versioned `tuturu` CLI and
   an SBOM per architecture (`src/tools/sbom.ts`) on the GitHub release.
 - Never commit build output (`public/index.js`, `public/e2ee-worker.js`, `dist/`,

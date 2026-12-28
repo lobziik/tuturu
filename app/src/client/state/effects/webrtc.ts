@@ -52,10 +52,14 @@ function buildMeshContext(refs: ResourceRefs, dispatch: (action: Action) => void
  * than silently downgrading: the call cannot proceed without breaking server
  * policy, and {@link refuseUnsupportedBrowser} should have caught this at
  * `JOINED_ROOM` time. Reaching here means a feature-detection regression.
+ * A missing `aesKey` throws for the same reason: returning `undefined` would
+ * create a plaintext connection.
  */
 function buildE2eeConfig(refs: ResourceRefs, e2eeMediaEnabled: boolean): E2eeConfig | undefined {
   if (!e2eeMediaEnabled) return undefined;
-  if (!refs.aesKey.current) return undefined;
+  if (!refs.aesKey.current) {
+    throw new Error('[E2EE] Server requires E2EE but the room key is missing');
+  }
 
   if (!refs.e2eeWorker.current && isE2eeSupported()) {
     refs.e2eeWorker.current = createE2eeWorker();
@@ -72,7 +76,8 @@ function buildE2eeConfig(refs: ResourceRefs, e2eeMediaEnabled: boolean): E2eeCon
 
 /**
  * Wrap PC construction so a throw from `buildE2eeConfig` (server requires E2EE
- * but the browser doesn't support RTCRtpScriptTransform) or from
+ * but the room key is missing or the browser doesn't support
+ * RTCRtpScriptTransform) or from
  * `applyVp8VideoPreference` (browser doesn't advertise VP8) surfaces as
  * RTC_FAILED on the specific peer instead of bubbling into the App.tsx
  * dispatch loop and tearing the app down. Returns null on failure; callers

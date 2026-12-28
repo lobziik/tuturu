@@ -1,0 +1,35 @@
+# Keeps pinned actions and images current. npm packages are left out: they are updated by
+# hand, and audit.yml reports the vulnerable ones.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    # Time for a compromised release to be noticed. Security updates don't wait.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [dependencies, build-verify]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: docker
+    directories:
+      - /container
+      - /.github/images/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: [dependencies, build-verify]
+    commit-message:
+      prefix: build
+    ignore:
+      # A new Bun is a runtime change and has to move in several places at once, see #29
+      - dependency-name: oven/bun

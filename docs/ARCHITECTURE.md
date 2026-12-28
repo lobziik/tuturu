@@ -189,8 +189,12 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   `turnserver.conf` with envsubst, write `/etc/tuturu/env`) → `tuturu-certbot` (standalone
   issue for `<domain>`, `a.<domain>`, `t.<domain>`) → `tuturu-nginx`, `tuturu-coturn`,
   `tuturu-app`. `tuturu-certbot-renew.timer` runs daily; its post-hook restarts coturn.
-- systemd does not inherit the container environment. `tuturu-init.service` lists every
-  variable in `PassEnvironment=`, and the other units read `/etc/tuturu/env`.
+- systemd does not inherit the container environment. `tuturu-init.service` receives only the
+  variables listed in `PassEnvironment=`, `tuturu-init.sh` writes them to `/etc/tuturu/env`, and
+  the other units read that file. Anything missing from either place is silently dropped. The
+  server reads these variables, but they are currently in neither, so setting them on the
+  container has no effect: `TUTURU_SFU_ANNOUNCED_IP`, `TUTURU_SFU_LISTEN_IP`,
+  `TUTURU_SFU_NUM_WORKERS`, `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `NODE_ENV`, `BUN_PORT`.
 - The `tuturu` CLI writes `~/.config/tuturu/env`, runs the image with `--systemd always`, ports
   80, 443 and 49152–49200/udp, and the `tuturu-certs` volume. `podman logs` stays empty; logs
   are in journald inside the container (`./tuturu logs [app|nginx|coturn|certbot]`).
@@ -208,8 +212,9 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   on the command line.
 - **coturn certificates** are read once at start; without the restart in the renew post-hook,
   TURNS breaks after renewal (about every 90 days).
-- **SFU announced IP:** `TUTURU_SFU_ANNOUNCED_IP` → `EXTERNAL_IP` → `127.0.0.1` in development.
-  A wrong value makes ICE fail without an error.
+- **SFU announced IP:** in the container only `EXTERNAL_IP` works. Outside it the order is
+  `TUTURU_SFU_ANNOUNCED_IP` → `EXTERNAL_IP` → `127.0.0.1` in development. A wrong value makes
+  ICE fail without an error.
 - **CSP:** nginx sends `script-src 'self' 'wasm-unsafe-eval'` for the app (WASM is needed for
   Argon2id). Inline scripts are not allowed by that policy, so behind nginx the injected
   worker-hash script is blocked, and `/e2ee-worker.js` loads without its `?v=` query while being

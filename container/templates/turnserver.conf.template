@@ -68,9 +68,6 @@ static-auth-secret=${TURN_SECRET}
 # Disable multicast peer discovery
 no-multicast-peers
 
-# Disable CLI interface
-no-cli
-
 # Don't reveal software version in responses
 no-software-attribute
 
@@ -95,6 +92,7 @@ user-quota=10
 # =============================================================================
 # Logging
 # =============================================================================
+# No `verbose`: it records every session with its TURN username, peers and traffic
 # Log to stdout for container compatibility
 log-file=stdout
 
@@ -106,6 +104,3 @@ simple-log
 # =============================================================================
 # Mobile support (allows clients to change IP during session)
 mobility
-
-verbose
-# Verbose

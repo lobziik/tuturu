@@ -73,9 +73,9 @@ merging.
   container. In dev either one works, and the fallback is `127.0.0.1`, unreachable from a phone.
 - **SFU produce hangs then fails after 10s.** `sfu-producer-created` never arrived; check the
   server log for the per-peer queue error (`[HANDLER] SFU error for peer`).
-- **Server: mediasoup workers die with `code:0, signal:null`.** Bun fd 3 EOF bug; respawn
-  logic in `worker-manager.ts` should handle it. Repeated respawns hitting the rate limit →
-  pool shrinks to zero → "No workers available".
+- **Server: "No workers available".** Every mediasoup worker has died: a dead one is not
+  respawned, only a server restart refills the pool. Look for `[SFU:WorkerManager] Worker died`
+  and the exit code. `code:0, signal:null` was a Bun bug (fd 3 got EOF), gone in 1.5.0.
 - **TURNS stopped working "suddenly", coturn logs `TLS/TCP socket buffer operation error`
   with empty username.** Expired cert in coturn memory; coturn was not restarted after renewal.
 - **Black remote tile on iOS, SFU path.** Stream built with `new MediaStream()` + `addTrack`

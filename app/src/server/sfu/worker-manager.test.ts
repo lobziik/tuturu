@@ -2,7 +2,7 @@
  * Unit tests for the mediasoup Worker pool manager.
  *
  * Mocks mediasoup.createWorker to avoid spawning real C++ worker processes.
- * Tests round-robin assignment, pool lifecycle, death handling, and respawn logic.
+ * Tests round-robin assignment, pool lifecycle, and death handling.
  *
  * @module server/sfu/worker-manager.test
  */
@@ -63,7 +63,7 @@ mock.module('mediasoup', () => ({
 }));
 
 // Import after mocking
-const { createWorkerManager, parseDiedError } = await import('./worker-manager');
+const { createWorkerManager } = await import('./worker-manager');
 
 /** Get the mock worker created by the Nth call to createWorker. */
 async function getMockWorker(callIndex: number): Promise<MockWorker> {
@@ -77,39 +77,6 @@ async function getMockWorker(callIndex: number): Promise<MockWorker> {
 beforeEach(() => {
   mockWorkerPidCounter = 1000;
   mockCreateWorker.mockClear();
-  // Reset to default implementation — custom mockImplementation from prior tests
-  // (e.g. deferred-promise tests) does NOT get cleared by mockClear().
-  mockCreateWorker.mockImplementation(async () => createMockWorker(mockWorkerPidCounter++));
-});
-
-describe('parseDiedError', () => {
-  test('parses clean exit (code:0, signal:null)', () => {
-    expect(parseDiedError('[pid:1234, code:0, signal:null]')).toEqual({
-      code: 0,
-      signal: null,
-    });
-  });
-
-  test('parses crash with non-zero code', () => {
-    expect(parseDiedError('[pid:1234, code:1, signal:null]')).toEqual({
-      code: 1,
-      signal: null,
-    });
-  });
-
-  test('parses signal kill', () => {
-    expect(parseDiedError('[pid:1234, code:null, signal:SIGKILL]')).toEqual({
-      code: null,
-      signal: 'SIGKILL',
-    });
-  });
-
-  test('returns nulls for malformed message', () => {
-    expect(parseDiedError('something unexpected')).toEqual({
-      code: null,
-      signal: null,
-    });
-  });
 });
 
 describe('createWorkerManager', () => {
@@ -152,147 +119,31 @@ describe('createWorkerManager', () => {
   // ==========================================================================
 
   describe('worker death handling', () => {
-    test('clean exit (code:0, signal:null) triggers respawn', async () => {
+    // mediasoup reports an unexpected exit with code 0 as a death too
+    test.each([
+      { code: 0, signal: null },
+      { code: 1, signal: null },
+      { code: null, signal: 'SIGKILL' },
+    ])('death with $code/$signal removes worker without respawn', async ({ code, signal }) => {
       const manager = await createWorkerManager('/fake/path', 2);
       const worker0 = await getMockWorker(0);
 
-      // Kill worker 0 with a clean exit
-      worker0._emit('died', diedError(1000, 0, null));
-
-      // Flush microtask queue so async respawn completes
-      await Bun.sleep(1);
-
-      // 2 initial + 1 respawn
-      expect(mockCreateWorker).toHaveBeenCalledTimes(3);
-      expect(manager.workerCount).toBe(2);
-
-      manager.close();
-    });
-
-    test('crash (code:1, signal:null) removes worker without respawn', async () => {
-      const manager = await createWorkerManager('/fake/path', 2);
-      const worker0 = await getMockWorker(0);
-
-      worker0._emit('died', diedError(1000, 1, null));
+      worker0._emit('died', diedError(1000, code, signal));
       await Bun.sleep(1);
 
       // No respawn — still only 2 calls
       expect(mockCreateWorker).toHaveBeenCalledTimes(2);
       expect(manager.workerCount).toBe(1);
+      expect(manager.getNextWorker().pid).toBe(1001);
 
       manager.close();
-    });
-
-    test('crash (signal:SIGKILL) removes worker without respawn', async () => {
-      const manager = await createWorkerManager('/fake/path', 2);
-      const worker0 = await getMockWorker(0);
-
-      worker0._emit('died', diedError(1000, null, 'SIGKILL'));
-      await Bun.sleep(1);
-
-      expect(mockCreateWorker).toHaveBeenCalledTimes(2);
-      expect(manager.workerCount).toBe(1);
-
-      manager.close();
-    });
-
-    test('rate limit exceeded stops respawning', async () => {
-      const manager = await createWorkerManager('/fake/path', 1);
-
-      // Kill and respawn 3 times (hitting the rate limit)
-      for (let i = 0; i < 3; i++) {
-        const workerIdx = i; // 0 = initial, 1 = 1st respawn, 2 = 2nd respawn
-        const worker = await getMockWorker(workerIdx);
-        worker._emit('died', diedError(worker.pid, 0, null));
-        await Bun.sleep(1);
-      }
-
-      // 1 initial + 3 respawns = 4 total createWorker calls
-      expect(mockCreateWorker).toHaveBeenCalledTimes(4);
-      expect(manager.workerCount).toBe(1);
-
-      // 4th death — rate limit should prevent respawn
-      const worker3 = await getMockWorker(3);
-      worker3._emit('died', diedError(worker3.pid, 0, null));
-      await Bun.sleep(1);
-
-      // Still 4 calls — no new respawn
-      expect(mockCreateWorker).toHaveBeenCalledTimes(4);
-      expect(manager.workerCount).toBe(0);
-      expect(() => manager.getNextWorker()).toThrow('No workers available');
-
-      manager.close();
-    });
-
-    test('rate limit resets after respawnWindowMs expires', async () => {
-      // Use a short window (50ms) so we can wait it out in a test
-      const manager = await createWorkerManager('/fake/path', 1, 50);
-
-      // Exhaust the rate limit (3 clean exits → 3 respawns)
-      for (let i = 0; i < 3; i++) {
-        const worker = await getMockWorker(i);
-        worker._emit('died', diedError(worker.pid, 0, null));
-        await Bun.sleep(1);
-      }
-      // 1 initial + 3 respawns = 4
-      expect(mockCreateWorker).toHaveBeenCalledTimes(4);
-      expect(manager.workerCount).toBe(1);
-
-      // Wait past the rate limit window (50ms)
-      await Bun.sleep(60);
-
-      // Next death should succeed (window expired, timestamps pruned)
-      const currentWorker = await getMockWorker(3);
-      currentWorker._emit('died', diedError(currentWorker.pid, 0, null));
-      await Bun.sleep(1);
-
-      // Should have respawned: 4 + 1 = 5
-      expect(mockCreateWorker).toHaveBeenCalledTimes(5);
-      expect(manager.workerCount).toBe(1);
-
-      manager.close();
-    });
-
-    test('close() cancels pending respawn', async () => {
-      // Use a deferred promise to control when createWorker resolves
-      let resolveRespawn!: (w: mediasoupTypes.Worker) => void;
-      const respawnPromise = new Promise<mediasoupTypes.Worker>((resolve) => {
-        resolveRespawn = resolve;
-      });
-
-      // First call creates normally, second call (respawn) blocks
-      let callCount = 0;
-      mockCreateWorker.mockImplementation(async () => {
-        callCount++;
-        if (callCount === 1) {
-          return createMockWorker(mockWorkerPidCounter++);
-        }
-        return respawnPromise;
-      });
-
-      const manager = await createWorkerManager('/fake/path', 1);
-      const worker0 = await getMockWorker(0);
-
-      // Trigger respawn (clean exit)
-      worker0._emit('died', diedError(1000, 0, null));
-
-      // Close manager before respawn resolves
-      manager.close();
-
-      // Now resolve the respawn — new worker should be closed immediately
-      const respawnedWorker = createMockWorker(9999);
-      resolveRespawn(respawnedWorker);
-      await Bun.sleep(1);
-
-      expect(manager.workerCount).toBe(0);
-      expect((respawnedWorker as MockWorker).close).toHaveBeenCalledTimes(1);
     });
 
     test('getNextWorker() skips dead workers', async () => {
       const manager = await createWorkerManager('/fake/path', 3);
       const worker1 = await getMockWorker(1);
 
-      // Kill the middle worker with a crash (no respawn)
+      // Kill the middle worker
       worker1._emit('died', diedError(1001, 1, null));
       await Bun.sleep(1);
 
@@ -336,31 +187,6 @@ describe('createWorkerManager', () => {
       const worker1 = await getMockWorker(1);
       worker1._emit('died', diedError(1001, 1, null));
       expect(manager.workerCount).toBe(1);
-
-      manager.close();
-    });
-
-    test('respawned worker has its own died handler', async () => {
-      const manager = await createWorkerManager('/fake/path', 1);
-      const worker0 = await getMockWorker(0);
-
-      // Clean death → respawn
-      worker0._emit('died', diedError(1000, 0, null));
-      await Bun.sleep(1);
-      expect(manager.workerCount).toBe(1);
-
-      // The respawned worker (index 1) should have a died handler
-      const respawnedWorker = await getMockWorker(1);
-      const diedHandlers = respawnedWorker._listeners.get('died') ?? [];
-      expect(diedHandlers).toHaveLength(1);
-
-      // Crash the respawned worker — should shrink pool, no respawn
-      respawnedWorker._emit('died', diedError(respawnedWorker.pid, 1, null));
-      await Bun.sleep(1);
-
-      expect(manager.workerCount).toBe(0);
-      // 1 initial + 1 respawn = 2 total (no further respawn for crash)
-      expect(mockCreateWorker).toHaveBeenCalledTimes(2);
 
       manager.close();
     });

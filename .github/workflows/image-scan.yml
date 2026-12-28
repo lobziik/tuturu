@@ -1,8 +1,7 @@
 name: Image scan
 
-# Builds the OS part of the container image and scans its packages. The app is
-# left out: its dependencies are compiled into the binary, where a scanner can't
-# see them, and audit.yml covers them. Pull requests need the build-verify label.
+# Scans the image's OS packages. JS dependencies are compiled into the server, where
+# a scanner can't see them; audit.yml covers them.
 
 permissions:
   contents: read
@@ -19,6 +18,7 @@ on:
   workflow_dispatch:
 
 jobs:
+  # What the next release would contain. Pull requests need the build-verify label.
   scan:
     if: >-
       github.event_name != 'pull_request'
@@ -28,11 +28,9 @@ jobs:
       contents: read
       # To publish the results to code scanning
       security-events: write
-    env:
-      GRYPE_IMAGE: ghcr.io/anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 at 6.4.2026
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # 6.4.2026, v6.0.2
         with:
           persist-credentials: false
 
@@ -42,34 +40,36 @@ jobs:
           docker build --target runtime-base -t runtime-base -f container/Dockerfile .
           docker save -o scan/image.tar runtime-base
 
-      # Fails on high and critical vulnerabilities that have a fix. To accept one,
-      # add it to .grype.yaml with the reason and mount that file here.
-      - name: Scan with Grype
-        id: scan
-        run: |
-          docker run --rm -v "$PWD/scan:/scan" "$GRYPE_IMAGE" docker-archive:/scan/image.tar \
-            --only-fixed --fail-on high \
-            -o table -o json=/scan/report.json -o sarif=/scan/report.sarif
-
-      # A scanner without data for this OS reports nothing and looks like a pass.
-      # Some unfixed vulnerabilities are always known, so zero means a blind scan.
-      - name: Check that the scan recognised the OS
-        id: recognised
-        if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
-        run: |
-          jq -r '"\(.distro.name) \(.distro.version): \(.matches | length) fixable, \(.ignoredMatches | length) without a fix"' scan/report.json
-          jq -e '.distro.name == "redhat" and ((.matches + .ignoredMatches) | length) > 0' scan/report.json
-
-      # Runs after a failed scan too, but not after a blind one, which would close
-      # every open alert. Fork and Dependabot PRs only get a read-only token.
-      - name: Upload results to code scanning
-        if: >-
-          !cancelled()
-          && steps.recognised.outcome == 'success'
-          && github.actor != 'dependabot[bot]'
-          && (github.event_name != 'pull_request'
-          || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7 at 28.12.2026
+      - name: Scan
+        uses: ./.github/actions/image-scan
         with:
-          sarif_file: scan/report.sarif
+          source: docker-archive:/scan/image.tar
           category: grype-image
+
+  # What is released now. A failure here means it's time for a new release.
+  released:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To publish the results to code scanning
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # 6.4.2026, v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Find the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Scan
+        uses: ./.github/actions/image-scan
+        with:
+          source: registry:ghcr.io/${{ github.repository }}:${{ steps.release.outputs.tag }}
+          category: grype-release

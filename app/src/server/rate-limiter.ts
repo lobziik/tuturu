@@ -30,7 +30,9 @@ export function createRateLimiter(
   now: () => number = () => performance.now(),
 ): RateLimiter {
   const { burst, perSecond } = limit;
-  if (!(burst >= 1) || !(perSecond > 0)) {
+  // Phrased positively so that NaN, which fails every comparison, is rejected too
+  const isUsable = burst >= 1 && perSecond > 0;
+  if (!isUsable) {
     throw new RangeError(
       `[RATE] Invalid limit: burst=${burst} (must be >= 1), perSecond=${perSecond} (must be > 0)`,
     );

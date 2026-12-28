@@ -1,7 +1,7 @@
 # =============================================================================
 # Stage 1: Build Bun application + mediasoup worker
 # =============================================================================
-FROM oven/bun:1.3-debian AS app-builder
+FROM oven/bun:1.5.0-debian@sha256:5093ee12bc622d7a9bff71ead39a6f248e68d4161646ed6a208daa9464464709 AS app-builder
 
 WORKDIR /build
 

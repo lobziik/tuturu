@@ -186,7 +186,7 @@ candidates, SFU events) don't change state, and hook-based effects would never f
 
 ## Container (`container/`, `tuturu`)
 
-- Three stages: `app-builder` (`oven/bun:1.3-debian`) builds client, worker and server binary;
+- Three stages: `app-builder` (`oven/bun`) builds client, worker and server binary;
   `runtime-base` is `redhat/ubi10-init` plus OS packages; the final image adds the app to it.
   systemd runs as PID 1 with nginx, coturn and certbot from EPEL.
   The base is pinned by digest and upgraded during the build. coturn needs `libmicrohttpd`, which

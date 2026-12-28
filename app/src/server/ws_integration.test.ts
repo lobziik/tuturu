@@ -94,11 +94,8 @@ beforeAll(async () => {
   port = server.port;
 });
 
-afterAll(() => {
-  // Not awaited: Bun 1.3.11 never decrements `pendingWebSockets` for connections
-  // closed by the server (the limits tests do that), so the promise never settles.
-  // The listener and open sockets are closed right away regardless.
-  void server.stop(true);
+afterAll(async () => {
+  await server.stop(true);
   rmSync(tempBlobDir, { recursive: true, force: true });
 });
 

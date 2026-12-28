@@ -58,7 +58,8 @@ mediasoup, `build.ts` or `container/` need the `build-verify` PR label.
 Don't break these without an explicit maintainer decision.
 
 1. Passphrase, PIN and `aesKey` never leave the browser, are never stored or logged, never go
-   into reducer state. `aesKey` stays non-extractable and lives in refs.
+   into reducer state. `aesKey` stays non-extractable and lives in refs. Actions do carry
+   `aesKey` and decrypted messages, so log `action.type` only, never the action itself.
 2. New user content is encrypted with `aesKey` before it reaches WS or HTTP. The server stores
    and relays opaque blobs and never parses them.
 3. Changing Argon2/HKDF parameters, salts or info strings re-keys every room and orphans all

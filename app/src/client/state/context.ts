@@ -25,13 +25,17 @@ export const AppContext = createContext<AppContextValue>(null!);
 
 /**
  * Wraps a reducer with debug logging.
- * Logs every action, phase transitions, and screen transitions to the console.
+ * Logs action types, phase transitions, and screen transitions to the console.
+ *
+ * @remarks
+ * Active in every build, so it must never log action payloads: `SUBMIT_LOGIN`
+ * carries `aesKey` and `roomId`, and chat actions carry decrypted messages.
  */
 export function createDebugReducer(
   reducerFn: (s: AppState, a: Action) => AppState,
 ): (s: AppState, a: Action) => AppState {
   return (state: AppState, action: Action): AppState => {
-    console.log('[ACTION]', action.type, action);
+    console.log('[ACTION]', action.type);
     const newState = reducerFn(state, action);
 
     // Log phase transitions

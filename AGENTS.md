@@ -148,5 +148,8 @@ Don't break these without an explicit maintainer decision.
   mirrored union and header sizes in `e2ee-worker.ts`, VP8 forcing in `services/webrtc.ts`.
   Verify on a real iPhone and in Chrome.
 - **Dependencies:** `bun add` / `bun update` so `bun.lock` moves. It is the only lockfile;
-  `package-lock.json` is gitignored, don't commit one. Bun and mediasoup upgrades need
-  `build-verify` and a real call.
+  `package-lock.json` is gitignored, don't commit one. `bun run audit` must pass (CI runs it
+  on PRs and weekly); if a finding has no fix, add `--ignore=<id>` to the script and say why in
+  the commit. `bun update` leaves transitive packages alone: to move them, delete `bun.lock` and
+  run `bun install`. The `tar` override goes away with mediasoup 3.40. Bun and mediasoup
+  upgrades need `build-verify` and a real call.

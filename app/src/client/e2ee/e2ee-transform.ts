@@ -18,7 +18,7 @@
  * The literal-string union is intentionally redeclared inside the worker
  * (workers can't import from this module), with a comment pointing back here.
  */
-type E2eeCodec = 'opus' | 'vp8';
+export type E2eeCodec = 'opus' | 'vp8';
 
 /**
  * Map a mediasoup `rtpParameters.codecs[0].mimeType` to the worker's codec

@@ -149,8 +149,9 @@ candidates, SFU events) don't change state, and hook-based effects would never f
 
 1. `MEDIA_ACQUIRED` → `join-call` + `sfu-join { rtpCapabilities: null }`
 2. `sfu-router-caps` → load Device → `sfu-join` with real caps → request send and recv transports
-3. send transport → produce audio/video; `produce` callbacks resolve FIFO on
-   `sfu-producer-created`, with a 10s timeout
+3. send transport → produce audio/video, attaching the encrypt transform in `onRtpSender`, before
+   negotiation; `produce` callbacks resolve FIFO on `sfu-producer-created`, with a 10s timeout.
+   A failure closes the transport and ends the call
 4. `sfu-new-consumer` → consume → attach decrypt transform → assemble the peer's stream →
    dispatch `RTC_CONNECTED` (only now, so the re-render sees the stream) → `sfu-consume-resume`
 5. Mute and video toggles pause/resume producers on both ends.

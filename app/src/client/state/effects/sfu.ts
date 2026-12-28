@@ -7,7 +7,7 @@
  * Flow:
  * 1. MEDIA_ACQUIRED → join-call + sfu-join (null caps to get router caps)
  * 2. SFU_ROUTER_CAPS_RECEIVED → load Device → sfu-join (real caps) → create transports
- * 3. SFU_TRANSPORT_CREATED(send) → create send transport → produce tracks
+ * 3. SFU_TRANSPORT_CREATED(send) → create send transport → produce tracks (E2EE encrypt)
  * 4. SFU_TRANSPORT_CREATED(recv) → create recv transport (ready for consumers)
  * 5. SFU_PRODUCER_CREATED → resolve pending produce callback
  * 6. SFU_NEW_CONSUMER → consume on recv transport → assemble stream → E2EE decrypt
@@ -22,16 +22,16 @@ import {
   createSfuRecvTransport,
   type TransportParams,
 } from '../../sfu/transport';
-import { produceLocalTracks } from '../../sfu/producer';
+import { produceLocalTracks, type SenderEncryption } from '../../sfu/producer';
 import { createConsumer, assembleRemoteStream } from '../../sfu/consumer';
 import {
   isE2eeSupported,
   createE2eeWorker,
-  setupSenderTransform,
   setupReceiverTransform,
   normalizeCodec,
 } from '../../e2ee/e2ee-transform';
 import { sendMessage } from '../../services/websocket';
+import { SFU_PEER_ID } from '../types';
 import type { EffectContext, EffectArgs } from './types';
 import { getScreen, getIceConfig } from './types';
 
@@ -119,15 +119,70 @@ function handleSfuRouterCaps(ctx: EffectContext, args: EffectArgs): void {
       dispatch({
         type: 'RTC_FAILED',
         reason: `SFU device load failed: ${error instanceof Error ? error.message : String(error)}`,
-        peerId: 'sfu',
+        peerId: SFU_PEER_ID,
       });
     }
   })();
 }
 
+/**
+ * Room key and worker for outgoing media, or null when the server has media
+ * E2EE off. Throws if E2EE is required but either is missing: the JOINED_ROOM
+ * gate and handleSfuRouterCaps should have guaranteed both.
+ */
+function getSenderEncryption(ctx: EffectContext, args: EffectArgs): SenderEncryption | null {
+  if (!isE2eeRequired(args)) return null;
+
+  const key = ctx.refs.aesKey.current;
+  const worker = ctx.refs.e2eeWorker.current;
+  if (!key || !worker) {
+    throw new Error('[E2EE] producer transform: worker/key missing despite isE2eeRequired');
+  }
+  return { key, worker };
+}
+
+/**
+ * Produce local tracks on a fresh send transport. Any failure closes the
+ * transport (and every producer on it) and ends the call, so a track can't
+ * keep sending after its encryption setup failed.
+ */
+async function produceOnSendTransport(
+  ctx: EffectContext,
+  args: EffectArgs,
+  transport: msTypes.Transport,
+  localStream: MediaStream,
+): Promise<void> {
+  const { refs, dispatch } = ctx;
+  // The user may hang up, or start another call, while produce() is pending.
+  const isStale = (): boolean => refs.sfuSendTransport.current !== transport;
+
+  try {
+    const producers = await produceLocalTracks(
+      transport,
+      localStream,
+      getSenderEncryption(ctx, args),
+    );
+    if (isStale()) return;
+    for (const [kind, producer] of producers) {
+      refs.sfuProducers.current.set(kind, producer);
+    }
+  } catch (error) {
+    console.error('[SFU:Effects] Failed to produce:', error);
+    transport.close();
+    // The call this transport belonged to is already torn down. Its late
+    // failure (e.g. the 10s produce timeout) must not end the current call.
+    if (isStale()) return;
+    dispatch({
+      type: 'RTC_FAILED',
+      reason: `SFU produce failed: ${error instanceof Error ? error.message : String(error)}`,
+      peerId: SFU_PEER_ID,
+    });
+  }
+}
+
 /** SFU_TRANSPORT_CREATED → create local transport, produce if send */
 function handleSfuTransportCreated(ctx: EffectContext, args: EffectArgs): void {
-  const { refs, dispatch } = ctx;
+  const { refs } = ctx;
   const { action, newState } = args;
   if (action.type !== 'SFU_TRANSPORT_CREATED') return;
 
@@ -168,49 +223,7 @@ function handleSfuTransportCreated(ctx: EffectContext, args: EffectArgs): void {
     refs.sfuSendTransport.current = transport;
 
     if (refs.localStream.current) {
-      void (async () => {
-        try {
-          const producers = await produceLocalTracks(transport, refs.localStream.current!);
-          for (const [kind, producer] of producers) {
-            refs.sfuProducers.current.set(kind, producer);
-
-            if (isE2eeRequired(args)) {
-              // refuseUnsupportedBrowser + handleSfuRouterCaps already
-              // guaranteed worker + key by the time we get here. A missing
-              // rtpSender on a freshly-produced track would be a
-              // mediasoup-client API regression. Treat all three as
-              // assertion failures so the caller's catch surfaces them as
-              // RTC_FAILED rather than silently producing in plaintext
-              // while the server policy says E2EE is required.
-              if (!refs.e2eeWorker.current || !refs.aesKey.current) {
-                throw new Error(
-                  '[E2EE] producer transform: worker/key missing despite isE2eeRequired',
-                );
-              }
-              if (!producer.rtpSender) {
-                throw new Error('[E2EE] producer.rtpSender missing after produce()');
-              }
-              // mediasoup contract: rtpParameters.codecs is non-empty after
-              // produce(). Throws (caught below → RTC_FAILED) on any codec
-              // outside what the SFU router negotiates.
-              const codec = normalizeCodec(producer.rtpParameters.codecs[0]!.mimeType);
-              setupSenderTransform(
-                producer.rtpSender,
-                refs.aesKey.current,
-                refs.e2eeWorker.current,
-                codec,
-              );
-            }
-          }
-        } catch (error) {
-          console.error('[SFU:Effects] Failed to produce:', error);
-          dispatch({
-            type: 'RTC_FAILED',
-            reason: `SFU produce failed: ${error instanceof Error ? error.message : String(error)}`,
-            peerId: 'sfu',
-          });
-        }
-      })();
+      void produceOnSendTransport(ctx, args, transport, refs.localStream.current);
     }
   } else {
     const transport = createSfuRecvTransport(
@@ -320,7 +333,7 @@ function handleSfuNewConsumer(ctx: EffectContext, args: EffectArgs): void {
           // Already-closed / race during teardown — nothing to do.
         }
       }
-      // Surface the failure on the SPECIFIC peer, not 'sfu': the producer
+      // Surface the failure on the SPECIFIC peer, not SFU_PEER_ID: the producer
       // branch fails the SFU connection as a whole because produce()
       // failures imply our upstream is broken; consume() failures are
       // bound to one peer's track.

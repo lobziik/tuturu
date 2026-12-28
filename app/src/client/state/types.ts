@@ -29,6 +29,12 @@ import type { ChatMessage } from '../../shared/schemas';
 /** Per-peer WebRTC connection status for mesh calls */
 export type PeerConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'failed';
 
+/**
+ * Pseudo peer id for our own link to the SFU (device, send transport). An
+ * `RTC_FAILED` with it ends the whole call. Real peer ids are UUIDs.
+ */
+export const SFU_PEER_ID = 'sfu';
+
 // ============================================================================
 // Screen types — video call sub-state machine (within room phase)
 // ============================================================================

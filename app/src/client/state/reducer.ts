@@ -6,6 +6,7 @@
  * @module state/reducer
  */
 
+import { SFU_PEER_ID } from './types';
 import type { AppState, Action, RoomState, Screen, PeerConnectionStatus } from './types';
 import type { ChatMessage } from '../../shared/schemas';
 import type { PeerState } from '../../shared/types';
@@ -658,6 +659,10 @@ function roomCallReducer(state: RoomState, action: CallAction): AppState {
     case 'RTC_FAILED': {
       const activeCallScreens = ['acquiring-media', 'waiting-for-peer', 'call'];
       if (!activeCallScreens.includes(state.screen.type)) return state;
+
+      // Our own link to the SFU carries the whole call, so its failure ends the
+      // call even while other peers look connected.
+      if (action.peerId === SFU_PEER_ID) return toErrorScreen(state, action.reason, false);
 
       const newStates = { ...state.peerConnectionStates, [action.peerId]: 'failed' as const };
       // Only show error if ALL peers have failed (or no peers tracked yet)

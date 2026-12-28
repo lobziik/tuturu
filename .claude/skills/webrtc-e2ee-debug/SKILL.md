@@ -68,9 +68,9 @@ merging.
   is dispatched only after the consumer stream is in `remoteStreams`. Look for
   `[SFU:Effects] Failed to create consumer` and whether `sfu-consume-resume` was sent
   (server logs `[SFU:PeerHandler] Consumer ... resumed`).
-- **SFU ICE never connects.** Wrong announced IP (`TUTURU_SFU_ANNOUNCED_IP` / `EXTERNAL_IP`;
-  dev falls back to `127.0.0.1`, unreachable from a phone), or transports created without ICE
-  servers.
+- **SFU ICE never connects.** Wrong announced IP, or transports created without ICE servers. In
+  production check `EXTERNAL_IP`; `TUTURU_SFU_ANNOUNCED_IP` does not reach the server in the
+  container. In dev either one works, and the fallback is `127.0.0.1`, unreachable from a phone.
 - **SFU produce hangs then fails after 10s.** `sfu-producer-created` never arrived; check the
   server log for the per-peer queue error (`[HANDLER] SFU error for peer`).
 - **Server: mediasoup workers die with `code:0, signal:null`.** Bun fd 3 EOF bug; respawn

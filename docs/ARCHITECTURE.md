@@ -85,7 +85,7 @@ Hand-wired dependency injection, factories everywhere.
 | `turn.ts`, `ice.ts` | coturn REST credentials (HMAC-SHA1, 4h TTL) and the ICE server list (TURNS :443 first) |
 | `assets.ts`, `http.ts` | Embedded static assets, ETags, cache busting, blob endpoints |
 | `worker-bin.ts`, `worker-extract.ts`, `worker-smoke-test.ts` | Embedded mediasoup worker: extract, hash check, smoke test |
-| `sfu/` | `worker-manager` (pool, respawn), `room-manager` (router + AudioLevelObserver per room), `peer-handler` (transports, producers, consumers), `codecs` (Opus + VP8) |
+| `sfu/` | `worker-manager` (pool), `room-manager` (router + AudioLevelObserver per room), `peer-handler` (transports, producers, consumers), `codecs` (Opus + VP8) |
 
 - SFU is optional (`TUTURU_SFU_ENABLED`). SFU operations for one peer are serialized through
   `enqueueSfuOp` in `handlers.ts`, because the client sends them back to back.
@@ -213,10 +213,6 @@ candidates, SFU events) don't change state, and hook-based effects would never f
 
 ## Runtime notes
 
-- **Bun child-process bug:** after a short-lived child with extra stdio pipes exits, the next
-  child's fd 3 can get immediate EOF, and mediasoup workers die with `code:0, signal:null`.
-  `sfu/worker-manager.ts` respawns on that exit code (at most 3 times per slot per minute);
-  other exits shrink the pool.
 - **Bun `execSync`** does not see `process.env` mutations, so `worker:build` sets `PYTHONPATH`
   on the command line.
 - **coturn certificates** are read once at start; without the restart in the renew post-hook,

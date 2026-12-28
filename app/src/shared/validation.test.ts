@@ -5,8 +5,8 @@
  */
 
 import { describe, test, expect } from 'bun:test';
-import { isValidUuidV4, isValidBlobSize } from './validation';
-import { BLOB_MAX_BYTES } from './constants';
+import { isValidUuidV4, isValidBlobSize, isChatTextWithinLimit } from './validation';
+import { BLOB_MAX_BYTES, CHAT_TEXT_MAX_BYTES } from './constants';
 
 describe('isValidUuidV4', () => {
   test('accepts valid UUID v4', () => {
@@ -92,5 +92,23 @@ describe('isValidBlobSize', () => {
 
   test('rejects Infinity', () => {
     expect(isValidBlobSize(Infinity)).toBe(false);
+  });
+});
+
+describe('isChatTextWithinLimit', () => {
+  const maxChars = CHAT_TEXT_MAX_BYTES - 2; // JSON quotes
+
+  test('accepts text up to the limit, rejects one byte more', () => {
+    expect(isChatTextWithinLimit('a'.repeat(maxChars))).toBe(true);
+    expect(isChatTextWithinLimit('a'.repeat(maxChars + 1))).toBe(false);
+  });
+
+  test('counts bytes, not characters', () => {
+    expect(isChatTextWithinLimit('\u0436'.repeat(maxChars / 2))).toBe(true);
+    expect(isChatTextWithinLimit('\u0436'.repeat(maxChars / 2 + 1))).toBe(false);
+  });
+
+  test('counts JSON escaping', () => {
+    expect(isChatTextWithinLimit('\n'.repeat(maxChars / 2 + 1))).toBe(false);
   });
 });

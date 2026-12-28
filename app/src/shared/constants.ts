@@ -11,6 +11,28 @@ export const HISTORY_BATCH_SIZE = 100;
 /** Maximum blob upload size in bytes (15 MB — covers 10 MB plaintext + encryption overhead) */
 export const BLOB_MAX_BYTES = 15_728_640;
 
+/**
+ * Maximum size of one client → server WebSocket message in bytes. Bun closes the
+ * connection on anything larger. SDP and mediasoup parameters are around 10 KB
+ * at most, so chat is what sets the limit.
+ */
+export const WS_MAX_PAYLOAD_BYTES = 65_536;
+
+/**
+ * Maximum chat text size in bytes, as UTF-8 inside JSON. Leaves room for message
+ * metadata, encryption and base64 (+33%) within {@link WS_MAX_PAYLOAD_BYTES}.
+ */
+export const CHAT_TEXT_MAX_BYTES = 40_000;
+
+/** Per-connection chat limit. Each message is stored and relayed to the whole room. */
+export const WS_CHAT_RATE_LIMIT = { burst: 30, perSecond: 2 } as const;
+
+/**
+ * Per-connection limit on all messages, malformed ones included. Loose on
+ * purpose: ICE candidates and SFU signaling come in bursts when a call starts.
+ */
+export const WS_MESSAGE_RATE_LIMIT = { burst: 300, perSecond: 50 } as const;
+
 /** Server-to-client ping interval in milliseconds */
 export const WS_PING_INTERVAL_MS = 30_000;
 

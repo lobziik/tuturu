@@ -75,7 +75,7 @@ FROM runtime-base
 
 LABEL org.opencontainers.image.title="tuturu" \
       org.opencontainers.image.description="WebRTC video calling and messaging" \
-      org.opencontainers.image.licenses="AGPL-3.0"
+      org.opencontainers.image.licenses="MIT"
 
 # Copy compiled Bun application
 COPY --from=app-builder /build/tuturu-server /usr/local/bin/

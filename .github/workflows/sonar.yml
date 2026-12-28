@@ -1,12 +1,19 @@
 # SonarCloud analysis for fork PRs.
-# Fork PRs can't access SONAR_TOKEN in the CI workflow (GitHub security policy).
-# This workflow triggers after CI completes, runs in the upstream repo context
-# (with secrets access), and performs PR analysis using artifacts from CI.
-# Upstream pushes and same-repo PRs are analyzed inline in ci.yml.
+#
+# Fork PRs get no secrets in ci.yml, so this runs after CI in the context of this
+# repository, with SONAR_TOKEN. Everything that comes from the fork is untrusted:
+#   - nothing from it is executed: no install, no build, no scripts
+#   - the scanner config comes from the default branch; the fork's own could set
+#     sonar.host.url and receive the token
+#   - PR data comes from the GitHub API, not from artifacts the fork's CI made
+#   - symlinks are deleted, so the scanner can't publish files outside the checkout
+# Pushes and same-repo PRs are analyzed in ci.yml.
 name: SonarCloud
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 on:
   workflow_run:
@@ -20,43 +27,67 @@ jobs:
       github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event == 'pull_request'
       && github.event.workflow_run.head_repository.full_name != github.repository
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Checkout
+      # workflow_run.pull_requests is empty for forks, so look the PR up by its head
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+        run: |
+          pr=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$HEAD" \
+            | jq -r --arg sha "$HEAD_SHA" '.[] | select(.head.sha == $sha) | "\(.number) \(.base.ref)"')
+          if [[ ! "$pr" =~ ^([0-9]+)\ ([A-Za-z0-9._/-]+)$ ]]; then
+            echo "::error::Expected one open PR with head $HEAD_SHA, got '$pr'. If the PR was closed or has newer commits, there is nothing to analyze."
+            exit 1
+          fi
+          echo "number=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "base_ref=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout trusted config
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6 at 6.4.2026
         with:
-          repository: ${{ github.event.workflow_run.head_repository.full_name }}
-          ref: ${{ github.event.workflow_run.head_sha }}
+          path: trusted
+          persist-credentials: false
+
+      # From this repository, not the fork, so that origin/<base> is up to date
+      - name: Checkout PR code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6 at 6.4.2026
+        with:
+          ref: refs/pull/${{ steps.pr.outputs.number }}/head
+          path: pr
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Sanitize PR code
+        run: |
+          actual=$(git -C pr rev-parse HEAD)
+          if [[ "$actual" != "$HEAD_SHA" ]]; then
+            echo "::error::The PR moved to $actual, but this run is for $HEAD_SHA. The newer CI run will be analyzed."
+            exit 1
+          fi
+          find pr -path pr/.git -prune -o -type l -print -delete
+          rm -rf pr/sonar-project.properties pr/app/coverage
+          cp trusted/sonar-project.properties pr/sonar-project.properties
 
       - name: Download coverage
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: coverage
-          path: app/coverage
+          path: pr/app/coverage
           run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
 
-      - name: Download PR metadata
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: pr-metadata
-          path: /tmp/pr-metadata
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Load PR metadata
-        id: pr
-        run: |
-          echo "number=$(cat /tmp/pr-metadata/number)" >> "$GITHUB_OUTPUT"
-          echo "head_ref=$(cat /tmp/pr-metadata/head_ref)" >> "$GITHUB_OUTPUT"
-          echo "base_ref=$(cat /tmp/pr-metadata/base_ref)" >> "$GITHUB_OUTPUT"
-
+      # The fork's branch name is not passed on: it is attacker-controlled
       - name: SonarCloud scan
         uses: SonarSource/sonarqube-scan-action@299e4b793aaa83bf2aba7c9c14bedbb485688ec4 # v7.1.0
         with:
+          projectBaseDir: pr
           args: >
             -Dsonar.pullrequest.key=${{ steps.pr.outputs.number }}
-            -Dsonar.pullrequest.branch=${{ steps.pr.outputs.head_ref }}
+            -Dsonar.pullrequest.branch=fork-pr-${{ steps.pr.outputs.number }}
             -Dsonar.pullrequest.base=${{ steps.pr.outputs.base_ref }}
             -Dsonar.scm.revision=${{ github.event.workflow_run.head_sha }}
         env:

@@ -46,6 +46,17 @@ jobs:
           source: docker-archive:/scan/image.tar
           category: grype-image
 
+      # Releases need it, so find out before the tag that it still builds. This image
+      # has no server in it, hence the made-up versions.
+      - name: Check that the SBOM builds
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/sbom
+        with:
+          image-archive: scan/image.tar
+          bun-version: 0.0.0
+          app-version: 0.0.0
+          output: scan/sbom.cdx.json
+
   # What is released now. A failure here means it's time for a new release.
   released:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

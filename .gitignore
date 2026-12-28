@@ -2,7 +2,8 @@
 .env
 
 # local dev
-app/messaged.db*
+app/messages.db*
+app/blobs/
 
 # Dependencies
 node_modules/

@@ -318,7 +318,6 @@ tuturu/
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Threat model](docs/THREAT-MODEL.md)
 
 ## License
 

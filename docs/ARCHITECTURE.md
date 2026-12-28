@@ -1,7 +1,6 @@
 # Architecture
 
-How tuturu is put together, for contributors and coding agents. Security properties and their
-limits are in [THREAT-MODEL.md](THREAT-MODEL.md). Working rules are in
+How tuturu is put together, for contributors and coding agents. Working rules are in
 [../AGENTS.md](../AGENTS.md). If this document and the code disagree, the code is right and
 this document needs fixing.
 

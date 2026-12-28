@@ -53,7 +53,7 @@ async function produceTrack(
     },
   });
 
-  // Not every mediasoup-client handler calls onRtpSender (Chrome74 doesn't).
+  // Older mediasoup-client handlers didn't all call onRtpSender. Don't rely on it.
   if (!transformAttached) {
     throw new Error(`[E2EE] ${kind} produced without an encrypt transform: onRtpSender not called`);
   }

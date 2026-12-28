@@ -38,6 +38,9 @@
     "virtua": "0.56.1",
     "zod": "4.6.7"
   },
+  "overrides": {
+    "tar": "8.1.12"
+  },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "8.77.0",
     "@typescript-eslint/parser": "8.77.0",

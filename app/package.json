@@ -27,6 +27,7 @@
     "format": "bunx prettier . --write",
     "format:check": "bunx prettier . --check",
     "lint:dead": "bunx knip",
+    "audit": "bun audit --audit-level=high",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run lint:css && bun run lint:dead"
   },
   "dependencies": {

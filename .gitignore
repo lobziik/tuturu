@@ -7,6 +7,8 @@ app/blobs/
 
 # Dependencies
 node_modules/
+# bun.lock is the only lockfile
+package-lock.json
 
 # Build artifacts & coverage
 app/public/client.js

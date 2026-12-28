@@ -147,7 +147,6 @@ Don't break these without an explicit maintainer decision.
 - **E2EE codec:** `sfu/codecs.ts`, `normalizeCodec` + `E2eeCodec` in `e2ee-transform.ts`, the
   mirrored union and header sizes in `e2ee-worker.ts`, VP8 forcing in `services/webrtc.ts`.
   Verify on a real iPhone and in Chrome.
-- **Dependencies:** `bun add` / `bun update` so `bun.lock` moves. `package-lock.json` only
-  feeds GitHub's dependency tooling; Dependabot PRs touching only that file change nothing
-  that ships, so redo the bump with bun. Bun and mediasoup upgrades need `build-verify` and
-  a real call.
+- **Dependencies:** `bun add` / `bun update` so `bun.lock` moves. It is the only lockfile;
+  `package-lock.json` is gitignored, don't commit one. Bun and mediasoup upgrades need
+  `build-verify` and a real call.

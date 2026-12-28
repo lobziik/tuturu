@@ -131,6 +131,21 @@ describe('deriveKeys', () => {
     expect(keys.roomId).toBe('36f910fbcaaa990d79d003c356ff611d');
   });
 
+  test('derives the same aesKey as earlier releases', async () => {
+    // Encrypted with hash-wasm 4.12.0. If this fails, existing rooms and all their
+    // history become unreadable: fix the derivation, don't regenerate the vector.
+    const wire = fromBase64(
+      'Q+Ut+o2fgSjg0XNSqWcMEXcRtzqSz3Cx7mBUI/HkPkiWDzMvevmVBIZSQz4l+tNzCxBA7Q==',
+    );
+    const { roomId, aesKey } = await deriveKeys(
+      'правильная лошадь 🐴',
+      '123456',
+      'call.example.com',
+    );
+    expect(roomId).toBe('7cb443f113d3c84119ae2157c27fd558');
+    expect(new TextDecoder().decode(await decryptMessage(aesKey, wire))).toBe('Привет из 4.12.0');
+  });
+
   test('is deterministic — same inputs produce same roomId', async () => {
     const keys2 = await deriveKeys('correct horse battery staple', '123456', 'call.example.com');
     expect(keys2.roomId).toBe(keys.roomId);

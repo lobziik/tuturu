@@ -46,7 +46,7 @@ RUN BUN_TARGET="bun-linux-x64" && \
 # Stage 2: UBI10-init with systemd and all OS packages
 # A separate stage, so it can be built without compiling the app.
 # =============================================================================
-FROM redhat/ubi10-init:10.3-1797942003@sha256:95ccefb39c2ca210b20f30da27d6340af6da28f1a23f9c81731351c42c567094 AS runtime-base
+FROM redhat/ubi10-init:1797827725@sha256:bb9be1453a38337778acf8f8e7a3b75199124ae220bff162e08a27d0da925cdb AS runtime-base
 
 COPY container/repos/RPM-GPG-KEY-AlmaLinux-10 /etc/pki/rpm-gpg/
 COPY container/repos/almalinux-libmicrohttpd.repo /etc/yum.repos.d/

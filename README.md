@@ -79,7 +79,8 @@ The frontend is a Preact PWA, wanna-be-mobile-first.
 │                                                         │
 │   tuturu-coturn.service     :3478 STUN/TURN             │
 │                             :5349 TURNS (behind nginx)  │
-│                             49152–49200/udp relay       │
+│                             49152–49200/udp relay,      │
+│                             internal only               │
 │                                                         │
 │   tuturu-certbot-renew.timer  → restart coturn on rotate│
 │                                                         │
@@ -92,9 +93,9 @@ The frontend is a Preact PWA, wanna-be-mobile-first.
 
 - Modern browser with WebRTC, IndexedDB, Web Crypto, and WebSockets — Chrome, Firefox, Safari, Edge.
 - Domain name. Three DNS A-records: `<domain>`, `a.<domain>`, `t.<domain>` → your VPS IP.
-- VPS that can reach Let's Encrypt over port 80 and bind 80, 443, plus a UDP relay range.
-- Required ports: 80/tcp (ACME + redirect), 443/tcp (HTTPS, WSS, and TURNS — all SNI-demuxed), 49152–49200/udp (TURN
-  media relay).
+- VPS that can reach Let's Encrypt over port 80 and bind 80 and 443.
+- Required ports: 80/tcp (ACME + redirect), 443/tcp (HTTPS, WSS, and TURNS — all SNI-demuxed). coturn's relay
+  ports are not published: media that goes through the server uses TURN over TLS on 443.
 
 256 MB RAM and 1 CPU have been enough for mesh calls. SFU mode wants more RAM and a real core.
 
@@ -176,11 +177,10 @@ Relayed  (TURN fallback, or always when FORCE_RELAY=true)
                           ┌─────────────────────┐
                           │ control:            │
    Browser A  ──TURN────► │   :443 TURNS  SNI=t.│ ◄────TURN──  Browser B
-                          │   :5349 TURNS       │
-                          │   :3478 plain TURN  │
                           │                     │
-   Browser A  ◄──media──► │ media:              │ ◄──media──► Browser B
-                          │   UDP 49152–49200   │
+                          │ media:              │
+                          │   UDP 49152–49200,  │
+                          │   inside container  │
                           └─────────────────────┘
 ```
 

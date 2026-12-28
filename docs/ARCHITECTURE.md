@@ -201,7 +201,7 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   server reads these variables, but they are currently in neither, so setting them on the
   container has no effect: `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `BUN_PORT`.
 - The `tuturu` CLI writes `~/.config/tuturu/env`, runs the image with `--systemd always`, ports
-  80, 443 and 49152–49200/udp, and the volumes `tuturu-certs` (`/etc/letsencrypt`) and
+  80/tcp and 443/tcp, and the volumes `tuturu-certs` (`/etc/letsencrypt`) and
   `tuturu-data` (`/var/lib/tuturu`: SQLite, blobs). `podman logs` stays empty; logs
   are in journald inside the container (`./tuturu logs [app|nginx|coturn|certbot]`).
 - `restart` and `upgrade` recreate the container. The `.initialized` marker that makes
@@ -223,6 +223,9 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   TURNS breaks after renewal (about every 90 days).
 - **SFU announced IP:** the order is `TUTURU_SFU_ANNOUNCED_IP` → `EXTERNAL_IP` → `127.0.0.1` in
   development. A wrong value makes ICE fail without an error.
+- **Relay ports are internal:** coturn's UDP range is not published, clients reach coturn on 443.
+  coturn maps `EXTERNAL_IP` back to the container's address, so traffic between two relays, or
+  from a relay to mediasoup, never leaves the container.
 - **CSP:** nginx sends `script-src 'self' 'wasm-unsafe-eval'` for the app (WASM is needed for
   Argon2id). Inline scripts are blocked, so the server passes the E2EE worker's hash to the client
   in a `<meta>` tag. `index.js`, `styles.css` and `e2ee-worker.js` are served `immutable` only

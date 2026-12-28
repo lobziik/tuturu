@@ -11,6 +11,7 @@
  * @module tools/sbom
  */
 
+import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -74,33 +75,19 @@ function nativeComponent(name: string, version: string, sourceUrl: string): Comp
 export function parseWrap(name: string, content: string): Component {
   const directory = /^directory\s*=\s*(\S+)$/m.exec(content)?.[1];
   const sourceUrl = /^source_url\s*=\s*(\S+)$/m.exec(content)?.[1];
-  // "openssl-3.0.8", "libuv-v1.51.0", "liburing-liburing-2.14" or "usrsctp-<commit>"
-  const version = directory && /-(?:v?(\d+\.[\w.-]+)|([0-9a-f]{40}))$/.exec(directory);
-  const parsed = version && (version[1] ?? version[2]);
-  if (!parsed || !sourceUrl) {
+  // "openssl-3.5.9", "libuv-v1.51.0" or "libsrtp-3.0.0-beta-2fc078db"
+  const version = directory && /-v?(\d+\.[\w.-]+)$/.exec(directory)?.[1];
+  if (!version || !sourceUrl) {
     throw new Error(`[SBOM] Can't read the version of ${name} from its .wrap file:\n${content}`);
   }
-  return nativeComponent(name, parsed, sourceUrl);
+  return nativeComponent(name, version, sourceUrl);
 }
 
 /**
- * Read the commit of the libwebrtc subset that mediasoup vendors without a wrap file.
+ * List the C/C++ libraries linked into the mediasoup worker.
  *
- * @throws If the README no longer names the commit
+ * @throws If mediasoup ships libraries outside the wrap files, which this wouldn't list
  */
-export function parseLibwebrtc(readme: string): Component {
-  const commit = /libwebrtc commit: ([0-9a-f]{40})/.exec(readme)?.[1];
-  if (!commit) {
-    throw new Error("[SBOM] mediasoup's libwebrtc README doesn't name the vendored commit");
-  }
-  return nativeComponent(
-    'libwebrtc',
-    commit,
-    `https://webrtc.googlesource.com/src/+archive/${commit}.tar.gz`,
-  );
-}
-
-/** List the C/C++ libraries linked into the mediasoup worker. */
 async function readWorkerLibraries(mediasoupDir: string): Promise<Component[]> {
   const subprojects = join(mediasoupDir, 'worker/subprojects');
   const names = (await readdir(subprojects))
@@ -110,13 +97,16 @@ async function readWorkerLibraries(mediasoupDir: string): Promise<Component[]> {
     .sort((a, b) => a.localeCompare(b));
   if (names.length === 0) throw new Error(`[SBOM] No .wrap files in ${subprojects}`);
 
-  const wrapped = await Promise.all(
+  // Older versions kept a copy of libwebrtc here
+  if (existsSync(join(mediasoupDir, 'worker/deps'))) {
+    throw new Error('[SBOM] mediasoup has libraries in worker/deps: list them here');
+  }
+
+  return Promise.all(
     names.map(async (name) =>
       parseWrap(name, await Bun.file(join(subprojects, `${name}.wrap`)).text()),
     ),
   );
-  const readme = await Bun.file(join(mediasoupDir, 'worker/deps/libwebrtc/README.md')).text();
-  return [...wrapped, parseLibwebrtc(readme)];
 }
 
 /** Describe the Bun runtime embedded in the compiled server. */

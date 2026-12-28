@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, test, expect } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bunComponent, main, mergeSbom, parseLibwebrtc, parseWrap } from './sbom';
+import { bunComponent, main, mergeSbom, parseWrap } from './sbom';
 
 type Bom = Parameters<typeof mergeSbom>[0];
 
@@ -38,15 +38,11 @@ function component(purl: string, type = 'library'): Bom['components'][number] {
 const OPTIONS = { appVersion: '1.2.3', native: [bunComponent('1.3.14')] };
 
 describe('parseWrap', () => {
-  const commit = 'fd070e05a7474f38c7fecdf4d4b6005d2547ee00';
-
   test.each([
-    ['openssl', 'openssl-3.0.8', '3.0.8'],
+    ['openssl', 'openssl-3.5.9', '3.5.9'],
     ['libuv', 'libuv-v1.51.0', '1.51.0'],
-    ['libsrtp3', 'libsrtp-3.0.0-beta', '3.0.0-beta'],
-    ['liburing', 'liburing-liburing-2.14', '2.14'],
-    ['abseil-cpp', 'abseil-cpp-20240722.0', '20240722.0'],
-    ['usrsctp', `usrsctp-${commit}`, commit],
+    ['libsrtp3', 'libsrtp-3.0.0-beta-2fc078db', '3.0.0-beta-2fc078db'],
+    ['unordered-dense', 'unordered_dense-5.3.2', '5.3.2'],
   ])('%s: reads %s', (name, directory, version) => {
     expect(parseWrap(name, wrap(directory))).toMatchObject({ name, version });
   });
@@ -61,12 +57,6 @@ describe('parseWrap', () => {
     expect(() => parseWrap('x', wrap('x-master'))).toThrow('x');
     expect(() => parseWrap('x', 'directory = x-1.0\n')).toThrow('x');
   });
-});
-
-test('parseLibwebrtc reads the vendored commit or throws', () => {
-  const commit = '2bac7da1349c75e5cf89612ab9619a1920d5d974';
-  expect(parseLibwebrtc(`* libwebrtc commit: ${commit}\n`).version).toBe(commit);
-  expect(() => parseLibwebrtc('# README')).toThrow('commit');
 });
 
 test('bunComponent rejects anything that is not a version', () => {
@@ -132,10 +122,6 @@ describe('main', () => {
     await mkdir(join(dir, 'worker/subprojects'), { recursive: true });
     await Bun.write(join(dir, 'image.json'), JSON.stringify(bom([component('pkg:rpm/nginx@1')])));
     await Bun.write(join(dir, 'npm.json'), JSON.stringify(bom([component('pkg:npm/zod@4.6.7')])));
-    await Bun.write(
-      join(dir, 'worker/deps/libwebrtc/README.md'),
-      '* libwebrtc commit: 2bac7da1349c75e5cf89612ab9619a1920d5d974\n',
-    );
   });
 
   afterEach(async () => {
@@ -166,7 +152,6 @@ describe('main', () => {
         { name: 'pkg:npm/zod@4.6.7' },
         { name: 'bun', version: '1.3.14' },
         { name: 'openssl', version: '3.0.8' },
-        { name: 'libwebrtc' },
       ],
     });
   });
@@ -174,6 +159,12 @@ describe('main', () => {
   test('fails without an output when the worker libraries are not found', async () => {
     await expect(main(args())).rejects.toThrow('No .wrap files');
     expect(await Bun.file(join(dir, 'out.json')).exists()).toBe(false);
+  });
+
+  test('fails when mediasoup ships libraries that have no .wrap file', async () => {
+    await Bun.write(join(dir, 'worker/subprojects/openssl.wrap'), wrap('openssl-3.5.9'));
+    await mkdir(join(dir, 'worker/deps'));
+    await expect(main(args())).rejects.toThrow('worker/deps');
   });
 
   test('fails when an argument is missing', async () => {

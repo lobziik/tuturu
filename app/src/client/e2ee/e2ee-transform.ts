@@ -8,6 +8,8 @@
  * @module client/e2ee/e2ee-transform
  */
 
+import { E2EE_WORKER_HASH_META } from '../../shared/constants';
+
 /**
  * Codec discriminator passed to the worker so it can pick the right number of
  * unencrypted header bytes per frame. Limited to what the SFU router and the
@@ -206,8 +208,28 @@ export const RTC_ENCODED_INSERTABLE_STREAMS: Readonly<Partial<RTCConfiguration>>
 } as Partial<RTCConfiguration>);
 
 /**
+ * Build the worker URL from the hash that the server puts into index.html.
+ *
+ * @throws If the hash is missing. An unversioned URL could load a cached worker from
+ *   an older release, whose frame format may not match this client.
+ */
+export function getE2eeWorkerUrl(): string {
+  const hash = document.querySelector<HTMLMetaElement>(
+    `meta[name="${E2EE_WORKER_HASH_META}"]`,
+  )?.content;
+  if (!hash) {
+    throw new Error(
+      `[E2EE] <meta name="${E2EE_WORKER_HASH_META}"> is missing from the page: it must be served by the tuturu server`,
+    );
+  }
+  return `/e2ee-worker.js?v=${hash}`;
+}
+
+/**
  * Create an E2EE Web Worker for frame-level encryption/decryption.
  * Returns null if E2EE is not supported.
+ *
+ * @throws If the page carries no worker hash, see {@link getE2eeWorkerUrl}
  */
 export function createE2eeWorker(): Worker | null {
   if (!isE2eeSupported()) {
@@ -215,10 +237,7 @@ export function createE2eeWorker(): Worker | null {
     return null;
   }
 
-  const hash: string | undefined = (window as { __E2EE_WORKER_HASH__?: string })
-    .__E2EE_WORKER_HASH__;
-  const url = hash ? `/e2ee-worker.js?v=${hash}` : '/e2ee-worker.js';
-  return new Worker(url, { type: 'module' });
+  return new Worker(getE2eeWorkerUrl(), { type: 'module' });
 }
 
 /**

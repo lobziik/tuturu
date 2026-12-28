@@ -8,6 +8,12 @@
 /** Number of messages per history page (cursor-based pagination) */
 export const HISTORY_BATCH_SIZE = 100;
 
+/**
+ * Name of the `<meta>` tag that carries the E2EE worker's content hash from the
+ * server to the client. A tag and not a script, because the CSP blocks inline scripts.
+ */
+export const E2EE_WORKER_HASH_META = 'e2ee-worker-hash';
+
 /** Maximum blob upload size in bytes (15 MB — covers 10 MB plaintext + encryption overhead) */
 export const BLOB_MAX_BYTES = 15_728_640;
 

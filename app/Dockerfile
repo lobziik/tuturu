@@ -1,4 +1,4 @@
-FROM oven/bun:latest
+FROM oven/bun:1.5.0-debian@sha256:5093ee12bc622d7a9bff71ead39a6f248e68d4161646ed6a208daa9464464709
 
 WORKDIR /app
 

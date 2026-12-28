@@ -34,7 +34,8 @@ tuturu              operator CLI (bash)
 
 ## Commands (run from `app/`)
 
-Bun **1.3.11** (pinned in CI; also a dependency, so `node_modules/.bin/bun` is 1.3.11).
+Bun **1.5.0**, the same everywhere: `package.json` (so `node_modules/.bin/bun` has it too), CI,
+Dockerfiles. `src/tools/bun-version.test.ts` checks that they match.
 
 ```bash
 bun install --frozen-lockfile
@@ -157,5 +158,4 @@ Don't break these without an explicit maintainer decision.
   `package-lock.json` is gitignored, don't commit one. `bun run audit` must pass (CI runs it
   on PRs and weekly); if a finding has no fix, add `--ignore=<id>` to the script and say why in
   the commit. `bun update` leaves transitive packages alone: to move them, delete `bun.lock` and
-  run `bun install`. The `tar` override goes away with mediasoup 3.40. Bun and mediasoup
-  upgrades need `build-verify` and a real call.
+  run `bun install`. Bun and mediasoup upgrades need `build-verify` and a real call.

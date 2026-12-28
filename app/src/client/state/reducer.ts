@@ -586,6 +586,31 @@ function handleCallPeersReceived(
   };
 }
 
+/**
+ * Handle RTC_FAILED: end the call if it can't go on, else mark the one peer as failed.
+ * Ignored outside a call, where a late failure has nothing left to end.
+ */
+function handleRtcFailed(
+  state: RoomState,
+  action: Extract<Action, { type: 'RTC_FAILED' }>,
+): AppState {
+  const activeCallScreens = ['acquiring-media', 'waiting-for-peer', 'call'];
+  if (!activeCallScreens.includes(state.screen.type)) return state;
+
+  // Our own link to the SFU carries the whole call, so its failure ends the
+  // call even while other peers look connected.
+  if (action.peerId === SFU_PEER_ID) return toErrorScreen(state, action.reason, false);
+
+  const newStates = { ...state.peerConnectionStates, [action.peerId]: 'failed' as const };
+  // Only show error if ALL peers have failed (or no peers tracked yet)
+  const stateValues = Object.values(newStates);
+  const allFailed = stateValues.length > 0 && stateValues.every((s) => s === 'failed');
+  if (allFailed) {
+    return toErrorScreen({ ...state, peerConnectionStates: newStates }, action.reason, false);
+  }
+  return { ...state, peerConnectionStates: newStates };
+}
+
 function roomCallReducer(state: RoomState, action: CallAction): AppState {
   switch (action.type) {
     case 'MEDIA_ACQUIRED': {
@@ -656,23 +681,8 @@ function roomCallReducer(state: RoomState, action: CallAction): AppState {
       };
     }
 
-    case 'RTC_FAILED': {
-      const activeCallScreens = ['acquiring-media', 'waiting-for-peer', 'call'];
-      if (!activeCallScreens.includes(state.screen.type)) return state;
-
-      // Our own link to the SFU carries the whole call, so its failure ends the
-      // call even while other peers look connected.
-      if (action.peerId === SFU_PEER_ID) return toErrorScreen(state, action.reason, false);
-
-      const newStates = { ...state.peerConnectionStates, [action.peerId]: 'failed' as const };
-      // Only show error if ALL peers have failed (or no peers tracked yet)
-      const stateValues = Object.values(newStates);
-      const allFailed = stateValues.length > 0 && stateValues.every((s) => s === 'failed');
-      if (allFailed) {
-        return toErrorScreen({ ...state, peerConnectionStates: newStates }, action.reason, false);
-      }
-      return { ...state, peerConnectionStates: newStates };
-    }
+    case 'RTC_FAILED':
+      return handleRtcFailed(state, action);
 
     case 'TOGGLE_MUTE':
       return handleToggle(state, 'muted');

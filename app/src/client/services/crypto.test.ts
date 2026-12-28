@@ -177,7 +177,7 @@ describe('deriveKeys', () => {
   test('aesKey is a CryptoKey with AES-GCM algorithm', () => {
     expect(keys.aesKey).toBeInstanceOf(CryptoKey);
     expect((keys.aesKey.algorithm as AesKeyAlgorithm).name).toBe('AES-GCM');
-    expect((keys.aesKey.algorithm as AesKeyAlgorithm).length).toBe(256);
+    expect(keys.aesKey.algorithm as AesKeyAlgorithm).toHaveLength(256);
   });
 
   test('aesKey is not extractable', () => {
@@ -223,7 +223,7 @@ describe('encryptMessage / decryptMessage', () => {
     const plaintext = new TextEncoder().encode('test');
     const wire = await encryptMessage(aesKey, plaintext);
     // iv(12) + plaintext(4) + authTag(16) = 32
-    expect(wire.length).toBe(12 + 4 + 16);
+    expect(wire).toHaveLength(12 + 4 + 16);
   });
 
   test('IVs are unique across 1000 encryptions', async () => {

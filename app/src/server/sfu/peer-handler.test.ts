@@ -617,8 +617,7 @@ describe('handlePeerLeave', () => {
   test('no-op when room does not exist', () => {
     const handler = createHandler();
 
-    // Should not throw
-    handler.handlePeerLeave('peer-1', 'nonexistent-room');
+    expect(() => handler.handlePeerLeave('peer-1', 'nonexistent-room')).not.toThrow();
   });
 
   test('no-op when peer not in room', async () => {
@@ -815,7 +814,7 @@ describe('consumer creation edge cases', () => {
     const listeners = (consumer as unknown as { _listeners: Map<string, EventListener[]> })
       ._listeners;
     const transportCloseHandlers = listeners.get('transportclose') ?? [];
-    expect(transportCloseHandlers.length).toBe(1);
+    expect(transportCloseHandlers).toHaveLength(1);
 
     transportCloseHandlers[0]!();
     expect(peer2.consumers.has(consumerId)).toBe(false);
@@ -856,7 +855,7 @@ describe('consumer creation edge cases', () => {
     const listeners = (consumer as unknown as { _listeners: Map<string, EventListener[]> })
       ._listeners;
     const producerCloseHandlers = listeners.get('producerclose') ?? [];
-    expect(producerCloseHandlers.length).toBe(1);
+    expect(producerCloseHandlers).toHaveLength(1);
 
     producerCloseHandlers[0]!();
     expect(peer2.consumers.has(consumerId)).toBe(false);

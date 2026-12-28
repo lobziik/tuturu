@@ -141,7 +141,7 @@ describe('createWorkerManager', () => {
     for (let i = 0; i < 2; i++) {
       const worker = await getMockWorker(i);
       const diedHandlers = worker._listeners.get('died') ?? [];
-      expect(diedHandlers.length).toBe(1);
+      expect(diedHandlers).toHaveLength(1);
     }
 
     manager.close();
@@ -352,7 +352,7 @@ describe('createWorkerManager', () => {
       // The respawned worker (index 1) should have a died handler
       const respawnedWorker = await getMockWorker(1);
       const diedHandlers = respawnedWorker._listeners.get('died') ?? [];
-      expect(diedHandlers.length).toBe(1);
+      expect(diedHandlers).toHaveLength(1);
 
       // Crash the respawned worker — should shrink pool, no respawn
       respawnedWorker._emit('died', diedError(respawnedWorker.pid, 1, null));

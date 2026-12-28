@@ -78,7 +78,7 @@ describe('openDB', () => {
     expect(db.objectStoreNames.contains('settings')).toBe(true);
     expect(db.objectStoreNames.contains('seq')).toBe(true);
     expect(db.objectStoreNames.contains('blobs')).toBe(true);
-    expect(db.objectStoreNames.length).toBe(3);
+    expect(db.objectStoreNames).toHaveLength(3);
 
     db.close();
   });
@@ -375,7 +375,7 @@ describe('getAllBlobs', () => {
 
     const results = await getAllBlobs(db, TEST_ROOM);
 
-    expect(results.length).toBe(3);
+    expect(results).toHaveLength(3);
     expect(results[0]!.uuid).toBe('b2');
     expect(results[1]!.uuid).toBe('b3');
     expect(results[2]!.uuid).toBe('b1');
@@ -391,7 +391,7 @@ describe('getAllBlobs', () => {
     await putBlobRecord(db, makeBlobRecord({ uuid: 'b3', roomId: 'room-a' }));
 
     const results = await getAllBlobs(db, 'room-a');
-    expect(results.length).toBe(2);
+    expect(results).toHaveLength(2);
     expect(results.every((r) => r.roomId === 'room-a')).toBe(true);
 
     db.close();
@@ -418,7 +418,7 @@ describe('getBlobsByTimestamp', () => {
     // before=5000 (exclusive), limit=2 → should get b4, b3
     const results = await getBlobsByTimestamp(db, TEST_ROOM, 5000, 2);
 
-    expect(results.length).toBe(2);
+    expect(results).toHaveLength(2);
     expect(results[0]!.uuid).toBe('b4');
     expect(results[1]!.uuid).toBe('b3');
 
@@ -432,7 +432,7 @@ describe('getBlobsByTimestamp', () => {
     await putBlobRecord(db, makeBlobRecord({ uuid: 'b2', roomId: 'room-b', timestamp: 2000 }));
 
     const results = await getBlobsByTimestamp(db, 'room-a', 9999, 10);
-    expect(results.length).toBe(1);
+    expect(results).toHaveLength(1);
     expect(results[0]!.uuid).toBe('b1');
 
     db.close();
@@ -714,7 +714,7 @@ describe('migrateMessagesToBlobs', () => {
     await migrateMessagesToBlobs(db, testKey);
 
     const blobs = await getAllBlobs(db, TEST_ROOM);
-    expect(blobs.length).toBe(1);
+    expect(blobs).toHaveLength(1);
 
     db.close();
   });
@@ -771,7 +771,7 @@ describe('encrypt → store → load → decrypt round-trip', () => {
     expect(storeResult).toEqual({ stored: true });
 
     const blobs = await getAllBlobs(db, TEST_ROOM);
-    expect(blobs.length).toBe(1);
+    expect(blobs).toHaveLength(1);
 
     const decrypted = await decryptBlobRecord(testKey, blobs[0]!);
     expect(decrypted).not.toBeNull();

@@ -91,7 +91,7 @@ describe('createSfuSendTransport', () => {
     );
 
     expect(transport).toBeDefined();
-    expect((device.createSendTransport as ReturnType<typeof mock>).mock.calls.length).toBe(1);
+    expect((device.createSendTransport as ReturnType<typeof mock>).mock.calls).toHaveLength(1);
   });
 
   test('connect event sends sfu-connect-transport message', () => {
@@ -230,7 +230,7 @@ describe('createSfuRecvTransport', () => {
     const transport = createSfuRecvTransport(device, null, FAKE_PARAMS, FAKE_ICE_CONFIG, false);
 
     expect(transport).toBeDefined();
-    expect((device.createRecvTransport as ReturnType<typeof mock>).mock.calls.length).toBe(1);
+    expect((device.createRecvTransport as ReturnType<typeof mock>).mock.calls).toHaveLength(1);
   });
 
   test('connect event sends sfu-connect-transport message', () => {

@@ -234,29 +234,20 @@ describe('handleIncomingMessage — unknown version', () => {
 // ============================================================================
 
 describe('handleIncomingMessage — replay detection', () => {
-  test('returns replay when seq equals lastSeenSeq', async () => {
-    await putLastSeenSeq(db, TEST_ROOM, 'device-aaa', 5);
-    const msg = makeMessage({ seq: 5, deviceId: 'device-aaa' });
-    const blob = await makeBlob(msg);
-    const result = await handleIncomingMessage(blob, testKey, db, TEST_ROOM);
-    expect(result.type).toBe('replay');
-  });
-
-  test('returns replay when seq < lastSeenSeq', async () => {
-    await putLastSeenSeq(db, TEST_ROOM, 'device-aaa', 10);
-    const msg = makeMessage({ seq: 3, deviceId: 'device-aaa' });
-    const blob = await makeBlob(msg);
-    const result = await handleIncomingMessage(blob, testKey, db, TEST_ROOM);
-    expect(result.type).toBe('replay');
-  });
-
-  test('accepts message with seq > lastSeenSeq', async () => {
-    await putLastSeenSeq(db, TEST_ROOM, 'device-aaa', 5);
-    const msg = makeMessage({ seq: 6, deviceId: 'device-aaa' });
-    const blob = await makeBlob(msg);
-    const result = await handleIncomingMessage(blob, testKey, db, TEST_ROOM);
-    expect(result.type).toBe('ok');
-  });
+  test.each([
+    { lastSeenSeq: 5, seq: 5, expected: 'replay' },
+    { lastSeenSeq: 10, seq: 3, expected: 'replay' },
+    { lastSeenSeq: 5, seq: 6, expected: 'ok' },
+  ] as const)(
+    'seq $seq after lastSeenSeq $lastSeenSeq returns $expected',
+    async ({ lastSeenSeq, seq, expected }) => {
+      await putLastSeenSeq(db, TEST_ROOM, 'device-aaa', lastSeenSeq);
+      const msg = makeMessage({ seq, deviceId: 'device-aaa' });
+      const blob = await makeBlob(msg);
+      const result = await handleIncomingMessage(blob, testKey, db, TEST_ROOM);
+      expect(result.type).toBe(expected);
+    },
+  );
 
   test('tracks seq per deviceId independently', async () => {
     await putLastSeenSeq(db, TEST_ROOM, 'device-aaa', 10);

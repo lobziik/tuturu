@@ -307,7 +307,8 @@ tuturu/
 │   ├── build.ts            # Client + worker build
 │   └── package.json
 ├── container/
-│   ├── Dockerfile          # Two-stage: Bun build → UBI10-init runtime
+│   ├── Dockerfile          # Bun build, UBI10-init with OS packages, final image
+│   ├── repos/              # Extra dnf repository for one missing package
 │   ├── systemd/            # tuturu-*.service units
 │   ├── templates/          # nginx.conf.template, turnserver.conf.template
 │   ├── scripts/            # tuturu-init.sh, tuturu-certbot.sh

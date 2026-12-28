@@ -186,8 +186,11 @@ candidates, SFU events) don't change state, and hook-based effects would never f
 
 ## Container (`container/`, `tuturu`)
 
-- Two-stage build: `oven/bun:1.3-debian` builds client, worker and server binary;
-  `redhat/ubi10-init` runs systemd as PID 1 with nginx, coturn and certbot from EPEL.
+- Three stages: `app-builder` (`oven/bun:1.3-debian`) builds client, worker and server binary;
+  `runtime-base` is `redhat/ubi10-init` plus OS packages; the final image adds the app to it.
+  systemd runs as PID 1 with nginx, coturn and certbot from EPEL.
+  The base is pinned by digest and upgraded during the build. coturn needs `libmicrohttpd`, which
+  the UBI repositories lack, so that one package comes from AlmaLinux 10 (`container/repos/`).
 - Units, in order: `tuturu-init` (oneshot: validate env, render `nginx.conf` and
   `turnserver.conf` with envsubst, write `/etc/tuturu/env`) → `tuturu-certbot` (standalone
   issue for `<domain>`, `a.<domain>`, `t.<domain>`) → `tuturu-nginx`, `tuturu-coturn`,

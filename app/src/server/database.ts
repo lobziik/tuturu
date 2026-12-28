@@ -11,20 +11,20 @@ import { Database } from 'bun:sqlite';
 import { HISTORY_BATCH_SIZE } from '../shared/constants';
 
 /** Single history message record */
-export interface HistoryRecord {
+interface HistoryRecord {
   id: number;
   blob: string;
   createdAt: number;
 }
 
 /** Result of inserting a message */
-export interface InsertResult {
+interface InsertResult {
   id: number;
   createdAt: number;
 }
 
 /** Paginated history result */
-export interface HistoryResult {
+interface HistoryResult {
   messages: HistoryRecord[];
   hasMore: boolean;
 }

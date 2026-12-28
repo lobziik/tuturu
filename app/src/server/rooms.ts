@@ -20,7 +20,7 @@ export interface ServerClientData {
 }
 
 /** Peer in a room */
-export interface Peer {
+interface Peer {
   peerId: string;
   ws: ServerWebSocket<ServerClientData>;
   /** Encrypted nickname blob — opaque to server */

@@ -32,13 +32,13 @@ export const ErrorCodeSchema = z.enum([
 // ICE Configuration (shared between v1 and v2)
 // ============================================================================
 
-export const IceServerSchema = z.object({
+const IceServerSchema = z.object({
   urls: z.union([z.string(), z.array(z.string())]),
   username: z.string().optional(),
   credential: z.string().optional(),
 });
 
-export const IceTransportPolicySchema = z.enum(['all', 'relay']);
+const IceTransportPolicySchema = z.enum(['all', 'relay']);
 
 // ============================================================================
 // ChatMessage — plaintext structure inside encrypted blob

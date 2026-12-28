@@ -37,7 +37,7 @@ async function readFileContent(file: string | BunFile | Blob): Promise<ArrayBuff
 }
 
 /** Text assets with string content */
-export interface TextAssets {
+interface TextAssets {
   indexHtml: string;
   styles: string;
   clientJs: string;
@@ -46,7 +46,7 @@ export interface TextAssets {
 }
 
 /** Binary assets as ArrayBuffers */
-export interface BinaryAssets {
+interface BinaryAssets {
   faviconIco: ArrayBuffer;
   favicon16: ArrayBuffer;
   favicon32: ArrayBuffer;
@@ -56,7 +56,7 @@ export interface BinaryAssets {
 }
 
 /** ETags for cache validation */
-export interface AssetEtags {
+interface AssetEtags {
   html: string;
   css: string;
   js: string;

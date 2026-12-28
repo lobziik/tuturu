@@ -113,8 +113,8 @@ EXPOSE 80/tcp 443/tcp 49152-49200/udp
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD curl -sf http://127.0.0.1:3000/health || exit 1
 
-# Volume for certificates persistence
-VOLUME ["/etc/letsencrypt"]
+# Volumes: certificates, and app data (SQLite database, blobs)
+VOLUME ["/etc/letsencrypt", "/var/lib/tuturu"]
 
 # Start systemd as PID 1
 CMD ["/sbin/init"]

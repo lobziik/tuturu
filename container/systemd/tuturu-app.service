@@ -6,6 +6,7 @@ Requires=tuturu-init.service
 
 [Service]
 Type=simple
+Environment=NODE_ENV=production
 EnvironmentFile=/etc/tuturu/env
 ExecStart=/usr/local/bin/tuturu-server
 Restart=always

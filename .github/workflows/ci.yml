@@ -139,12 +139,19 @@ jobs:
       - name: Smoke test compiled binary
         working-directory: app
         run: |
-          TUTURU_SMOKE_TEST=1 ./dist/server &
+          TUTURU_SMOKE_TEST=1 NODE_ENV=production ./dist/server > server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null; wait $SERVER_PID 2>/dev/null' EXIT
-          for i in $(seq 1 10); do
-            curl -sf http://localhost:3000/health && exit 0
+          for _ in $(seq 1 10); do
+            if curl -sf http://localhost:3000/health; then
+              cat server.log
+              # The compiler can bake in the wrong environment, see nodeEnv in config.ts
+              grep -q '^Environment: production$' server.log && exit 0
+              echo "NODE_ENV=production did not reach the compiled server"
+              exit 1
+            fi
             sleep 1
           done
+          cat server.log
           echo "Health check failed after 10s"
           exit 1

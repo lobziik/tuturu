@@ -200,7 +200,7 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   the other units read that file. Anything missing from either place is silently dropped. The
   server reads these variables, but they are currently in neither, so setting them on the
   container has no effect: `TUTURU_SFU_ANNOUNCED_IP`, `TUTURU_SFU_LISTEN_IP`,
-  `TUTURU_SFU_NUM_WORKERS`, `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `NODE_ENV`, `BUN_PORT`.
+  `TUTURU_SFU_NUM_WORKERS`, `TUTURU_WORKER_DIR`, `TUTURU_SMOKE_TEST`, `BUN_PORT`.
 - The `tuturu` CLI writes `~/.config/tuturu/env`, runs the image with `--systemd always`, ports
   80, 443 and 49152–49200/udp, and the volumes `tuturu-certs` (`/etc/letsencrypt`) and
   `tuturu-data` (`/var/lib/tuturu`: SQLite, blobs). `podman logs` stays empty; logs
@@ -209,7 +209,8 @@ candidates, SFU events) don't change state, and hook-based effects would never f
   `tuturu-init` run once is in `/etc/tuturu`, in the container layer next to the files init
   renders, so a new container always runs init and picks up env changes. Never move it onto a
   volume.
-- `NODE_ENV` is not set, so `config.nodeEnv` is `development` in production.
+- `NODE_ENV=production` is set in `tuturu-app.service`. The server reads it as `Bun.env.NODE_ENV`:
+  `bun build` replaces `process.env.NODE_ENV` with a constant at compile time.
 
 ## Runtime notes
 

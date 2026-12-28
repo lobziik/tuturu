@@ -95,7 +95,8 @@ const configSchema = z.object({
 function loadConfig() {
   const parseResult = configSchema.safeParse({
     port: process.env.BUN_PORT,
-    nodeEnv: process.env.NODE_ENV,
+    // Bun.env, because `bun build` replaces process.env.NODE_ENV with a constant at compile time
+    nodeEnv: Bun.env.NODE_ENV,
     stunServers: process.env.STUN_SERVERS,
     turnSecret: process.env.TURN_SECRET,
     domain: process.env.DOMAIN,

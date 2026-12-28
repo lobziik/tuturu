@@ -377,7 +377,7 @@ describe('history', () => {
 
     // Second client joins — should receive history
     const { ws: ws2, history } = await connectAndJoin(roomId, 'Bob');
-    expect(history.messages.length).toBe(3);
+    expect(history.messages).toHaveLength(3);
     expect(history.hasMore).toBe(false);
 
     ws1.close();
@@ -403,7 +403,7 @@ describe('history', () => {
 
     // Second client joins — gets first page (newest 5)
     const { ws: ws2, history: page1 } = await connectAndJoin(roomId, 'Bob');
-    expect(page1.messages.length).toBe(5);
+    expect(page1.messages).toHaveLength(5);
     expect(page1.hasMore).toBe(true);
 
     // Request second page using id-based cursor
@@ -416,7 +416,7 @@ describe('history', () => {
       before: oldestId,
     });
     const page2 = await page2Promise;
-    expect(page2.messages.length).toBe(3);
+    expect(page2.messages).toHaveLength(3);
     expect(page2.hasMore).toBe(false);
 
     ws1.close();

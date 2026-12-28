@@ -36,7 +36,7 @@ describe('extractWorkerBin', () => {
   const FAKE_BINARY = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 1, 2, 3, 4]);
 
   test('extracts binary to target directory', async () => {
-    const result = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const result = extractWorkerBin(FAKE_BINARY, tempDir);
 
     expect(result.extracted).toBe(true);
     expect(result.path).toBe(join(tempDir, 'mediasoup-worker'));
@@ -48,7 +48,7 @@ describe('extractWorkerBin', () => {
   test('creates target directory if missing', async () => {
     const nestedDir = join(tempDir, 'nested', 'deep');
 
-    const result = await extractWorkerBin(FAKE_BINARY, nestedDir);
+    const result = extractWorkerBin(FAKE_BINARY, nestedDir);
 
     expect(result.extracted).toBe(true);
     expect(result.path).toBe(join(nestedDir, 'mediasoup-worker'));
@@ -58,7 +58,7 @@ describe('extractWorkerBin', () => {
   });
 
   test('sets executable permission on extracted binary', async () => {
-    const result = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const result = extractWorkerBin(FAKE_BINARY, tempDir);
 
     const stat = statSync(result.path);
     // Check owner execute bit (0o100)
@@ -66,7 +66,7 @@ describe('extractWorkerBin', () => {
   });
 
   test('writes sidecar hash file alongside binary', async () => {
-    const result = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const result = extractWorkerBin(FAKE_BINARY, tempDir);
 
     const hashPath = result.path + '.hash';
     const savedHash = readFileSync(hashPath, 'utf8').trim();
@@ -78,21 +78,21 @@ describe('extractWorkerBin', () => {
 
   test('skips extraction when hash matches (up-to-date)', async () => {
     // First extraction
-    const first = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const first = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(first.extracted).toBe(true);
 
     // Second extraction with same content
-    const second = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const second = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(second.extracted).toBe(false);
     expect(second.path).toBe(first.path);
   });
 
   test('re-extracts when binary content changes', async () => {
-    const first = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const first = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(first.extracted).toBe(true);
 
     const updatedBinary = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 5, 6, 7, 8]);
-    const second = await extractWorkerBin(updatedBinary, tempDir);
+    const second = extractWorkerBin(updatedBinary, tempDir);
     expect(second.extracted).toBe(true);
 
     const written = readFileSync(second.path);
@@ -101,35 +101,35 @@ describe('extractWorkerBin', () => {
 
   test('re-extracts when hash file is missing but binary exists', async () => {
     // First extraction
-    const first = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const first = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(first.extracted).toBe(true);
 
     // Remove sidecar hash file
     rmSync(first.path + '.hash');
 
     // Should re-extract because hash file is missing
-    const second = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const second = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(second.extracted).toBe(true);
   });
 
   test('re-extracts when hash file has stale content', async () => {
     // First extraction
-    const first = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const first = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(first.extracted).toBe(true);
 
     // Tamper with the hash file
     writeFileSync(first.path + '.hash', 'stale-hash-value');
 
     // Should re-extract because hash doesn't match
-    const second = await extractWorkerBin(FAKE_BINARY, tempDir);
+    const second = extractWorkerBin(FAKE_BINARY, tempDir);
     expect(second.extracted).toBe(true);
   });
 
   test('updates sidecar hash after re-extraction', async () => {
-    await extractWorkerBin(FAKE_BINARY, tempDir);
+    extractWorkerBin(FAKE_BINARY, tempDir);
 
     const updatedBinary = new Uint8Array([9, 10, 11, 12]);
-    const result = await extractWorkerBin(updatedBinary, tempDir);
+    const result = extractWorkerBin(updatedBinary, tempDir);
 
     const hashPath = result.path + '.hash';
     const newHash = readFileSync(hashPath, 'utf8').trim();

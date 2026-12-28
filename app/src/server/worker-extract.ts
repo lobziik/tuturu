@@ -36,10 +36,7 @@ export interface WorkerBinResult {
  * @param extractDir Directory to write the worker binary into.
  * @returns Resolution result with path and extraction status.
  */
-export async function extractWorkerBin(
-  embeddedContent: Uint8Array,
-  extractDir: string,
-): Promise<WorkerBinResult> {
+export function extractWorkerBin(embeddedContent: Uint8Array, extractDir: string): WorkerBinResult {
   if (!existsSync(extractDir)) {
     mkdirSync(extractDir, { recursive: true });
   }

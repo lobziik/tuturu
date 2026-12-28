@@ -169,11 +169,8 @@ describe('ClientToServerMessageSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  test('parses leave message', () => {
-    const result = ClientToServerMessageSchema.safeParse({
-      type: 'leave',
-      v: 1,
-    });
+  test.each(['leave', 'pong', 'join-call', 'leave-call'])('parses %s message', (type) => {
+    const result = ClientToServerMessageSchema.safeParse({ type, v: 1 });
     expect(result.success).toBe(true);
   });
 
@@ -218,14 +215,6 @@ describe('ClientToServerMessageSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  test('parses pong message', () => {
-    const result = ClientToServerMessageSchema.safeParse({
-      type: 'pong',
-      v: 1,
-    });
-    expect(result.success).toBe(true);
-  });
-
   test('rejects unknown type', () => {
     const result = ClientToServerMessageSchema.safeParse({
       type: 'unknown-type',
@@ -258,22 +247,6 @@ describe('ClientToServerMessageSchema', () => {
       encryptedNickname: 'nick',
     });
     expect(result.success).toBe(false);
-  });
-
-  test('parses join-call message', () => {
-    const result = ClientToServerMessageSchema.safeParse({
-      type: 'join-call',
-      v: 1,
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test('parses leave-call message', () => {
-    const result = ClientToServerMessageSchema.safeParse({
-      type: 'leave-call',
-      v: 1,
-    });
-    expect(result.success).toBe(true);
   });
 
   test('parses chat-received message', () => {

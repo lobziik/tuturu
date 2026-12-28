@@ -228,8 +228,7 @@ describe('createSfuRoomManager', () => {
         announcedIp: undefined,
       });
 
-      // Should not throw
-      manager.removeRoom('no-such-room');
+      expect(() => manager.removeRoom('no-such-room')).not.toThrow();
     });
   });
 

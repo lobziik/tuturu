@@ -196,9 +196,14 @@ async function readBom(path: string): Promise<Bom> {
   return bomSchema.parse(await Bun.file(path).json());
 }
 
-/** Command line entry point. */
-async function main(): Promise<void> {
+/**
+ * Command line entry point.
+ *
+ * @throws If an argument is missing or any input can't be read in full
+ */
+export async function main(argv: string[]): Promise<void> {
   const { values } = parseArgs({
+    args: argv,
     options: {
       image: { type: 'string' },
       npm: { type: 'string' },
@@ -228,4 +233,4 @@ async function main(): Promise<void> {
   console.log(`[SBOM] ${sbom.components.length} components written to ${args.out}`);
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) await main(Bun.argv.slice(2));

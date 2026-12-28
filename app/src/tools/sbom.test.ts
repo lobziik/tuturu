@@ -4,8 +4,11 @@
  * @module tools/sbom.test
  */
 
-import { describe, test, expect } from 'bun:test';
-import { bunComponent, mergeSbom, parseLibwebrtc, parseWrap } from './sbom';
+import { afterEach, beforeEach, describe, test, expect } from 'bun:test';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { bunComponent, main, mergeSbom, parseLibwebrtc, parseWrap } from './sbom';
 
 type Bom = Parameters<typeof mergeSbom>[0];
 
@@ -118,5 +121,62 @@ describe('mergeSbom', () => {
     expect(() => mergeSbom(one, bom([component('b')], { specVersion: '1.6' }), OPTIONS)).toThrow(
       'differ',
     );
+  });
+});
+
+describe('main', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'sbom-test-'));
+    await mkdir(join(dir, 'worker/subprojects'), { recursive: true });
+    await Bun.write(join(dir, 'image.json'), JSON.stringify(bom([component('pkg:rpm/nginx@1')])));
+    await Bun.write(join(dir, 'npm.json'), JSON.stringify(bom([component('pkg:npm/zod@4.6.7')])));
+    await Bun.write(
+      join(dir, 'worker/deps/libwebrtc/README.md'),
+      '* libwebrtc commit: 2bac7da1349c75e5cf89612ab9619a1920d5d974\n',
+    );
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true });
+  });
+
+  /** Arguments that point at the files in the temporary directory. */
+  function args(): string[] {
+    return [
+      ...['--image', join(dir, 'image.json'), '--npm', join(dir, 'npm.json')],
+      ...['--mediasoup', dir, '--bun-version', '1.3.14', '--app-version', '1.2.3'],
+      ...['--out', join(dir, 'out.json')],
+    ];
+  }
+
+  test('writes one SBOM with the packages, Bun and the linked worker libraries', async () => {
+    const subprojects = join(dir, 'worker/subprojects');
+    await Bun.write(join(subprojects, 'openssl.wrap'), wrap('openssl-3.0.8'));
+    await Bun.write(join(subprojects, 'catch2.wrap'), wrap('Catch2-3.13.0'));
+
+    await main(args());
+
+    expect(await Bun.file(join(dir, 'out.json')).json()).toMatchObject({
+      bomFormat: 'CycloneDX',
+      metadata: { component: { name: 'tuturu', version: '1.2.3' } },
+      components: [
+        { name: 'pkg:rpm/nginx@1' },
+        { name: 'pkg:npm/zod@4.6.7' },
+        { name: 'bun', version: '1.3.14' },
+        { name: 'openssl', version: '3.0.8' },
+        { name: 'libwebrtc' },
+      ],
+    });
+  });
+
+  test('fails without an output when the worker libraries are not found', async () => {
+    await expect(main(args())).rejects.toThrow('No .wrap files');
+    expect(await Bun.file(join(dir, 'out.json')).exists()).toBe(false);
+  });
+
+  test('fails when an argument is missing', async () => {
+    await expect(main(args().slice(2))).rejects.toThrow('image');
   });
 });

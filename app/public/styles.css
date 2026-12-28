@@ -905,6 +905,14 @@ video {
   pointer-events: none;
 }
 
+.chat-input-error {
+  align-self: center;
+  flex-shrink: 0;
+  max-width: 6rem;
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
 .chat-text-input {
   flex: 1;
   padding: 0.625rem 1rem;

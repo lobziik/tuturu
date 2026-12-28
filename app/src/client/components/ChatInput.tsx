@@ -8,6 +8,7 @@
 
 import { useState, useCallback } from 'preact/hooks';
 import type { RefObject } from 'preact';
+import { isChatTextWithinLimit } from '../../shared/validation';
 
 interface ChatInputProps {
   /** Callback when user sends a message */
@@ -21,6 +22,7 @@ interface ChatInputProps {
 /** Chat input bar with auto-growing contenteditable and send button */
 export function ChatInput({ onSend, inputRef, disabled = false }: Readonly<ChatInputProps>) {
   const [canSend, setCanSend] = useState(false);
+  const [tooLong, setTooLong] = useState(false);
 
   /** Get plain text from editable div (innerText preserves line breaks from <br>) */
   const getText = (): string => inputRef.current?.innerText ?? '';
@@ -36,7 +38,9 @@ export function ChatInput({ onSend, inputRef, disabled = false }: Readonly<ChatI
   const doSend = useCallback(() => {
     if (disabled) return;
     const trimmed = getText().trim();
-    if (trimmed.length === 0) return;
+    // Too long: keep the text for editing. The server closes the connection on
+    // oversized messages, so sending it would lose the text and drop any call.
+    if (trimmed.length === 0 || !isChatTextWithinLimit(trimmed)) return;
     onSend(trimmed);
     if (inputRef.current) {
       inputRef.current.innerHTML = '';
@@ -47,7 +51,10 @@ export function ChatInput({ onSend, inputRef, disabled = false }: Readonly<ChatI
   }, [onSend, inputRef, disabled]);
 
   const handleInput = useCallback(() => {
-    setCanSend(getText().trim().length > 0);
+    const trimmed = getText().trim();
+    const fits = isChatTextWithinLimit(trimmed);
+    setCanSend(trimmed.length > 0 && fits);
+    setTooLong(!fits);
     autoGrow();
   }, []);
 
@@ -62,16 +69,21 @@ export function ChatInput({ onSend, inputRef, disabled = false }: Readonly<ChatI
   );
 
   /** Strip HTML on paste — only allow plain text */
-  const handlePaste = useCallback((e: ClipboardEvent) => {
-    e.preventDefault();
-    const text = e.clipboardData?.getData('text/plain') ?? '';
-    const selection = document.getSelection();
-    if (!selection || selection.rangeCount === 0) return;
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    range.insertNode(document.createTextNode(text));
-    selection.collapseToEnd();
-  }, []);
+  const handlePaste = useCallback(
+    (e: ClipboardEvent) => {
+      e.preventDefault();
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      const selection = document.getSelection();
+      if (!selection || selection.rangeCount === 0) return;
+      const range = selection.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(document.createTextNode(text));
+      selection.collapseToEnd();
+      // DOM changes made from script don't fire an input event
+      handleInput();
+    },
+    [handleInput],
+  );
 
   const handleFocus = useCallback(() => {
     // Safety net for iOS keyboard: scroll input into view after keyboard appears
@@ -98,6 +110,7 @@ export function ChatInput({ onSend, inputRef, disabled = false }: Readonly<ChatI
         role="textbox"
         aria-label="Message"
         aria-disabled={disabled}
+        aria-invalid={tooLong}
         tabIndex={disabled ? -1 : 0}
         data-placeholder={disabled ? 'Offline...' : 'Message...'}
         onInput={handleInput}
@@ -105,6 +118,11 @@ export function ChatInput({ onSend, inputRef, disabled = false }: Readonly<ChatI
         onPaste={handlePaste}
         onFocus={handleFocus}
       />
+      {tooLong && (
+        <span class="chat-input-error" role="alert">
+          Message is too long
+        </span>
+      )}
       <button
         class="chat-send-btn"
         type="button"

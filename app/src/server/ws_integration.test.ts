@@ -13,6 +13,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { ServerToClientMessage, ClientToServerMessage } from '../shared/schemas';
+import {
+  CHAT_TEXT_MAX_BYTES,
+  WS_CHAT_RATE_LIMIT,
+  WS_MAX_PAYLOAD_BYTES,
+  WS_MESSAGE_RATE_LIMIT,
+} from '../shared/constants';
+import { encryptMessage, toBase64 } from '../client/services/crypto';
 import type { SfuPeerHandler } from './sfu/types';
 import { createDatabase } from './database';
 import { createBlobStore } from './blob';
@@ -80,19 +87,18 @@ beforeAll(async () => {
     port: 0,
     hostname: '127.0.0.1',
     fetch,
-    websocket: {
-      open: wsHandlers.open,
-      message: wsHandlers.message,
-      close: wsHandlers.close,
-    },
+    websocket: wsHandlers,
   });
 
   if (!server.port) throw new Error('Server failed to bind to a port');
   port = server.port;
 });
 
-afterAll(async () => {
-  await server.stop(true);
+afterAll(() => {
+  // Not awaited: Bun 1.3.11 never decrements `pendingWebSockets` for connections
+  // closed by the server (the limits tests do that), so the promise never settles.
+  // The listener and open sockets are closed right away regardless.
+  void server.stop(true);
   rmSync(tempBlobDir, { recursive: true, force: true });
 });
 
@@ -559,6 +565,129 @@ describe('negative — invalid messages', () => {
 });
 
 // ============================================================================
+// Size and Rate Limits
+// ============================================================================
+
+/** Wait until the server closes the connection */
+function waitForClose(ws: WebSocket, timeoutMs: number = 2000): Promise<CloseEvent> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Timeout waiting for the server to close')),
+      timeoutMs,
+    );
+    ws.addEventListener('close', (event) => {
+      clearTimeout(timer);
+      resolve(event);
+    });
+  });
+}
+
+describe('limits', () => {
+  /** Send `count` small chat messages without waiting for acks */
+  function sendChats(ws: WebSocket, roomId: string, count: number): void {
+    for (let i = 0; i < count; i++) {
+      sendMsg(ws, { type: 'chat', v: 1, roomId, blob: 'b', uuid: `uuid-${i}` });
+    }
+  }
+
+  test('the longest allowed chat text fits in one message', async () => {
+    const roomId = '0'.repeat(32);
+    const { ws } = await connectAndJoin(roomId);
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+      'encrypt',
+      'decrypt',
+    ]);
+    const uuid = crypto.randomUUID();
+    const chatMessage = {
+      v: 1,
+      deviceId: crypto.randomUUID(),
+      seq: Number.MAX_SAFE_INTEGER,
+      uuid,
+      sender: '\u{1F600}'.repeat(30),
+      timestamp: Date.now(),
+      type: 'text',
+      text: 'a'.repeat(CHAT_TEXT_MAX_BYTES - 2), // 2 bytes for the JSON quotes
+    };
+    const wire = await encryptMessage(key, new TextEncoder().encode(JSON.stringify(chatMessage)));
+
+    const ackPromise = waitForMessage(ws, 'chat-ack');
+    sendMsg(ws, { type: 'chat', v: 1, roomId, blob: toBase64(wire), uuid });
+    expect((await ackPromise).uuid).toBe(uuid);
+    ws.close();
+  });
+
+  test('a message over the size limit closes the connection', async () => {
+    const roomId = `room-oversize-${Date.now()}`;
+    const { ws } = await connectAndJoin(roomId);
+    const closePromise = waitForClose(ws);
+    sendMsg(ws, {
+      type: 'chat',
+      v: 1,
+      roomId,
+      blob: 'a'.repeat(WS_MAX_PAYLOAD_BYTES),
+      uuid: 'big',
+    });
+    await closePromise;
+
+    // Nothing was stored, and the server still accepts connections
+    const { ws: next, history } = await connectAndJoin(roomId);
+    expect(history.messages).toHaveLength(0);
+    next.close();
+  });
+
+  test('a full chat burst is acked and keeps the connection open', async () => {
+    const roomId = `room-burst-${Date.now()}`;
+    const { ws } = await connectAndJoin(roomId);
+    const acks = collectMessages(ws, WS_CHAT_RATE_LIMIT.burst);
+    sendChats(ws, roomId, WS_CHAT_RATE_LIMIT.burst);
+    expect((await acks).every((m) => m.type === 'chat-ack')).toBe(true);
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
+  });
+
+  test('chat flood closes only the offender', async () => {
+    const roomId = `room-flood-${Date.now()}`;
+    const { ws: victim } = await connectAndJoin(roomId);
+    const { ws: flooder } = await connectAndJoin(roomId);
+    const peerLeft = waitForMessage(victim, 'peer-left');
+    const closed = waitForClose(flooder);
+
+    sendChats(flooder, roomId, WS_CHAT_RATE_LIMIT.burst * 3);
+
+    const event = await closed;
+    expect(event.code).toBe(1008);
+    expect(event.reason).toBe('Rate limit exceeded: chat');
+    await peerLeft;
+
+    const ack = waitForMessage(victim, 'chat-ack');
+    sendChats(victim, roomId, 1);
+    await ack;
+    victim.close();
+  });
+
+  test('a signaling burst within the limit keeps the connection open', async () => {
+    const roomId = `room-ice-${Date.now()}`;
+    const { ws } = await connectAndJoin(roomId);
+    for (let i = 0; i < WS_MESSAGE_RATE_LIMIT.burst / 2; i++) {
+      sendMsg(ws, { type: 'ice-candidate', v: 1, candidate: {}, targetPeerId: 'nobody' });
+    }
+    const ack = waitForMessage(ws, 'chat-ack');
+    sendChats(ws, roomId, 1);
+    await ack;
+    ws.close();
+  });
+
+  test('a flood of malformed messages closes the connection', async () => {
+    const ws = await connect();
+    const closed = waitForClose(ws);
+    for (let i = 0; i < WS_MESSAGE_RATE_LIMIT.burst * 2; i++) ws.send('not json');
+    const event = await closed;
+    expect(event.code).toBe(1008);
+    expect(event.reason).toBe('Rate limit exceeded: messages');
+  });
+});
+
+// ============================================================================
 // Relay
 // ============================================================================
 
@@ -865,11 +994,7 @@ describe('SFU signaling', () => {
       port: 0,
       hostname: '127.0.0.1',
       fetch,
-      websocket: {
-        open: wsHandlers.open,
-        message: wsHandlers.message,
-        close: wsHandlers.close,
-      },
+      websocket: wsHandlers,
     });
 
     if (!sfuServer.port) throw new Error('SFU test server failed to bind');

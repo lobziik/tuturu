@@ -44,6 +44,9 @@ wire   = iv(12) || ciphertext || tag(16), base64 over WebSocket
   truth; TypeScript types come from `z.infer<>`.
 - Both sides `safeParse` every inbound message. On failure the server answers
   `error / INVALID_MESSAGE` and keeps the socket; the client logs and drops the message.
+- Limits per connection (`shared/constants.ts`): 64 KiB per message, 30 chat messages at once
+  and 2/s sustained, 300 messages of any type at once and 50/s sustained. Going over closes the
+  socket, for rates with code 1008. The chat input refuses text that would not fit.
 - Message groups:
   - room: `join`, `leave`, `peers-list`, `peer-joined`, `peer-left`, `ping` / `pong`
   - chat: `chat`, `chat-broadcast`, `chat-ack`, `history-request`, `history`,
@@ -73,7 +76,7 @@ Hand-wired dependency injection, factories everywhere.
 |---|---|
 | `index.ts` | Wires dependencies, owns the single `send()` used for all outgoing WS traffic, starts `Bun.serve`, hourly retention cleanup, SIGINT/SIGTERM shutdown |
 | `config.ts` | Zod-validated env, read at import time; throws on bad config |
-| `ws.ts` | Thin router: JSON parse → Zod → exhaustive switch → handlers |
+| `ws.ts`, `rate-limiter.ts` | Thin router: rate limits → JSON parse → Zod → exhaustive switch → handlers |
 | `handlers.ts` | Orchestration: join/leave, chat persist + broadcast + ack, history, relay, calls, SFU entry points |
 | `rooms.ts` | In-memory rooms (ephemeral: created on join, deleted when empty), call membership, injected `send` |
 | `database.ts` | bun:sqlite, WAL, prepared statements, one `messages` table |

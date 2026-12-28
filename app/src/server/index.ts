@@ -223,11 +223,7 @@ async function main(): Promise<void> {
     port: config.port,
     hostname: '0.0.0.0',
     fetch,
-    websocket: {
-      open: wsHandlers.open,
-      message: wsHandlers.message,
-      close: wsHandlers.close,
-    },
+    websocket: wsHandlers,
   });
 
   // Periodic cleanup for expired messages and blobs

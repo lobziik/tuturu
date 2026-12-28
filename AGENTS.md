@@ -48,7 +48,6 @@ bun run worker:prepare # mediasoup worker from source (python3 gcc g++ make)
   client assets.
 - The server won't start without `src/server/mediasoup-worker`, even with SFU off (static
   file import). Mesh-only: `touch src/server/mediasoup-worker`. SFU: `worker:prepare`.
-- The dev server writes `messages.db*` and `blobs/` into `app/`. Don't commit them.
 - Send long test output to a file and grep it, don't read the stream.
 
 **Done means:** `bun run check` and `bun run test` pass with zero warnings, and there are no
